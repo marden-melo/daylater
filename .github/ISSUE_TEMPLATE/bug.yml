@@ -1,0 +1,26 @@
+name: Something is wrong
+description: A tool ignored the date, or daylater behaved in a way you did not expect
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the command you ran and what it printed
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: daylater, Node.js, your system and the tool you were running
+      placeholder: daylater 0.1.0, Node.js 24, macOS, Next.js 16
+    validations:
+      required: true

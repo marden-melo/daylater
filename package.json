@@ -1,0 +1,51 @@
+{
+  "name": "daylater",
+  "version": "0.1.0",
+  "description": "Run any Node.js app as if it were another date, without touching its code or your computer's clock.",
+  "keywords": [
+    "date",
+    "time-travel",
+    "fake-time",
+    "clock",
+    "cron",
+    "testing",
+    "developer-tools",
+    "cli"
+  ],
+  "homepage": "https://github.com/marden-melo/daylater#readme",
+  "bugs": "https://github.com/marden-melo/daylater/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marden-melo/daylater.git"
+  },
+  "license": "MIT",
+  "author": "Marden Melo (https://github.com/marden-melo)",
+  "type": "module",
+  "bin": {
+    "daylater": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test --test-timeout=30000 \"test/*.test.ts\"",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

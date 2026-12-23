@@ -101,6 +101,10 @@ Inside tests, [`@sinonjs/fake-timers`](https://github.com/sinonjs/fake-timers) o
 
 [CONTRIBUTING.md](https://github.com/marden-melo/daylater/blob/main/CONTRIBUTING.md) shows where things are. If a tool ignores the date, [open an issue](https://github.com/marden-melo/daylater/issues) with the command you ran.
 
+## Support
+
+daylater is free and will stay free. If it helped you, you can [support it on GitHub Sponsors](https://github.com/sponsors/marden-melo), from any country, or [through Mercado Pago](https://link.mercadopago.com.br/hangup) if you are in Brazil.
+
 ## License
 
 [MIT](https://github.com/marden-melo/daylater/blob/main/LICENSE)

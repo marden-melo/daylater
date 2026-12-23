@@ -20,6 +20,10 @@
   },
   "license": "MIT",
   "author": "Marden Melo (https://github.com/marden-melo)",
+  "funding": [
+    "https://github.com/sponsors/marden-melo",
+    "https://link.mercadopago.com.br/hangup"
+  ],
   "type": "module",
   "bin": {
     "daylater": "dist/cli.js"

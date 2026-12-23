@@ -13,9 +13,15 @@ const windows = process.platform === 'win32'
 
 function temporaryFolder(t: TestContext): string {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'daylater test ')))
-  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  t.after(async () => {
+    await Promise.all((running.get(folder) ?? []).map((stop) => stop()))
+    rmSync(folder, { recursive: true, force: true })
+  })
   return folder
 }
+
+/** How to stop the apps of each folder. Windows can't delete the folder of a running app. */
+const running = new Map<string, (() => Promise<void>)[]>()
 
 /** Sessions go to a folder of the test, so that apps you are running don't get in the way. */
 function isolated(folder: string) {
@@ -153,11 +159,17 @@ describe('jump', () => {
       .on('close', () => process.exit())
     console.log('ready')`
 
-  async function startApp(t: TestContext, folder: string) {
+  async function startApp(folder: string) {
     const options = isolated(folder)
     options.env = { ...options.env, TZ: 'UTC' } as typeof options.env
     const child = startDaylater(['2027-01-31T12:00', 'node', '-e', APP], options)
-    t.after(() => child.kill())
+    const ended = once(child, 'exit')
+    // Killing daylater on Windows would leave the app behind. It ends when its stdin does.
+    const stop = async () => {
+      child.stdin!.end()
+      await ended
+    }
+    running.set(folder, [...(running.get(folder) ?? []), stop])
     child.stdout!.setEncoding('utf8')
     await once(child.stdout!, 'data')
     return {
@@ -175,7 +187,7 @@ describe('jump', () => {
   test('changes the date of every thread while the app runs', async (t) => {
     const folder = temporaryFolder(t)
     const options = isolated(folder)
-    const { child, ask } = await startApp(t, folder)
+    const { child, ask } = await startApp(folder)
     assert.equal(await ask(), '2027-01-31 2027-01-31')
 
     const env = { ...options.env, TZ: 'UTC' }
@@ -200,7 +212,7 @@ describe('jump', () => {
   test('asks which app when there are many', async (t) => {
     const folder = temporaryFolder(t)
     const options = isolated(folder)
-    const [first, second] = await Promise.all([startApp(t, folder), startApp(t, folder)])
+    const [first, second] = await Promise.all([startApp(folder), startApp(folder)])
     const unclear = await daylater(['jump', '+1d'], options)
     assert.equal(unclear.code, 2)
     assert.match(unclear.stderr, new RegExp(`--pid ${first.child.pid} `))

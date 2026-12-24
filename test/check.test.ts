@@ -299,6 +299,9 @@ describe('daylater check', { concurrency: true }, () => {
     [['--on'], /--on needs dates/],
     [['--on', '-1d', 'node'], /is not in the future/],
     [['--nope', 'node'], /There is no option --nope/],
+    [['+1y', 'npm', 'test'], /daylater check --on \+1y npm test/],
+    [['npm', 'test', '--on', '+1y'], /--on goes before the command/],
+    [['npx', 'vitest', '--watch'], /never ends/],
   ]
   for (const [args, message] of refused) {
     test(`refuses: daylater check ${args.join(' ')}`, async () => {

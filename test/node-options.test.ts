@@ -3,7 +3,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { findScriptThatReplacesOptions, withPreload } from '../src/node-options.ts'
+import {
+  findScriptThatReplacesOptions,
+  REPORTER_ENDINGS,
+  watches,
+  withoutReporter,
+  withPreload,
+  withReporter,
+} from '../src/node-options.ts'
 
 test('keeps the options that are already there', () => {
   assert.equal(withPreload(undefined, '/a/p.cjs'), '--require /a/p.cjs')
@@ -39,4 +46,25 @@ test('finds a script that replaces NODE_OPTIONS', (t) => {
   assert.equal(find('pnpm', 'plain'), undefined)
   assert.equal(find('node', 'dev'), undefined)
   assert.equal(findScriptThatReplacesOptions(['pnpm', 'dev'], join(folder, 'missing')), undefined)
+})
+
+test('finds commands that wait for changes', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'daylater test '))
+  t.after(() => rmSync(folder, { recursive: true }))
+  const scripts = { watch: 'jest --watchAll', once: 'vitest --watch=false', test: 'jest' }
+  writeFileSync(join(folder, 'package.json'), JSON.stringify({ scripts }))
+  assert.equal(watches(['npm', 'run', 'watch'], folder), true)
+  assert.equal(watches(['npx', 'jest', '--watch'], folder), true)
+  assert.equal(watches(['npm', 'run', 'once'], folder), false)
+  assert.equal(watches(['npm', 'test'], folder), false)
+})
+
+test('the reporter goes away without a trace', () => {
+  for (const ending of REPORTER_ENDINGS) {
+    for (const own of ['', '--inspect']) {
+      const options = withPreload(withReporter(own, ending))
+      assert.match(options, /^--test-reporter=file:/)
+      assert.equal(withoutReporter(options), withPreload(own))
+    }
+  }
 })

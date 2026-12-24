@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { constants } from 'node:os'
 import { check } from './check-cli.ts'
-import { findScriptThatReplacesOptions, withPreload } from './node-options.ts'
+import { findScriptThatReplacesOptions, watches, withPreload } from './node-options.ts'
 import { CommandNotFound, run, Stopped } from './run.ts'
 import { listSessions, removeSession, startedFile, writeSession } from './session.ts'
 import type { Session } from './session.ts'
@@ -219,6 +219,10 @@ function startCheck(args: string[]): Promise<number> {
     const [name, value] = rest
     rest = rest.slice(1)
     if (name === '--') break
+    if (name === '-h' || name === '--help') {
+      console.log(HELP)
+      return Promise.resolve(0)
+    }
     if (name === '--json') json = true
     else if (name === '--allow-production') allowProduction = true
     else if (name === '--on') {
@@ -230,6 +234,16 @@ function startCheck(args: string[]): Promise<number> {
   const [program, ...programArgs] = rest
   if (program === undefined) {
     throw new UsageError('Say how to run your tests: daylater check pnpm test')
+  }
+  if (/^\+\d/.test(program)) {
+    const command = programArgs.join(' ') || 'pnpm test'
+    throw new UsageError(`The dates go in --on: daylater check --on ${program} ${command}`)
+  }
+  if (programArgs.includes('--on')) {
+    throw new UsageError('--on goes before the command: daylater check --on +1y pnpm test')
+  }
+  if (watches([program, ...programArgs], process.cwd())) {
+    throw new UsageError('This command waits for changes and never ends. Use one that runs once.')
   }
   refuseProduction(allowProduction)
   return check({ command: [program, ...programArgs], on, json })

@@ -50,23 +50,36 @@ export function withoutReporter(options = ''): string {
   return rest.trim()
 }
 
-/**
- * The package.json script that `command` runs, if it replaces NODE_OPTIONS. The app would keep
- * the real date and nothing would say so.
- */
-export function findScriptThatReplacesOptions(
-  [program, ...args]: readonly [string, ...string[]],
+type Command = readonly [string, ...string[]]
+
+/** The package.json script that `command` runs. */
+function findScript(
+  [program, ...args]: Command,
   cwd: string,
-): string | undefined {
+): { name: string; script: string } | undefined {
   if (!/^(npm|pnpm|yarn|bun)(\.cmd)?$/.test(program)) return undefined
   try {
     const file = readFileSync(join(cwd, 'package.json'), 'utf8')
     const { scripts = {} } = JSON.parse(file) as { scripts?: Record<string, string> }
     const name = args.find((arg) => Object.hasOwn(scripts, arg))
-    const script = name === undefined ? '' : scripts[name]!
-    const replaces = /\bNODE_OPTIONS=/.test(script) && !/[$%]\{?NODE_OPTIONS\b/.test(script)
-    return replaces ? name : undefined
+    return name === undefined ? undefined : { name, script: scripts[name]! }
   } catch {
     return undefined
   }
+}
+
+/**
+ * The name of the package.json script that `command` runs, if it replaces NODE_OPTIONS. The app
+ * would keep the real date and nothing would say so.
+ */
+export function findScriptThatReplacesOptions(command: Command, cwd: string): string | undefined {
+  const { name, script = '' } = findScript(command, cwd) ?? {}
+  const replaces = /\bNODE_OPTIONS=/.test(script) && !/[$%]\{?NODE_OPTIONS\b/.test(script)
+  return replaces ? name : undefined
+}
+
+/** Whether the command is a test runner that waits for changes, and so never ends. */
+export function watches(command: Command, cwd: string): boolean {
+  const { script = '' } = findScript(command, cwd) ?? {}
+  return /\s--watch(All)?(?!\S)/.test(`${command.join(' ')} ${script}`)
 }

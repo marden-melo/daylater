@@ -3,6 +3,7 @@
 ## 0.2.0
 
 - Find the tests that will fail on a future date: `daylater check npm test`. It runs the suite on dates that break date code, confirms each failure and finds the first day it happens.
+- On Windows, `daylater +31d npm run dev` now works. Before, npm looked for itself in the folder of the project and ended with an error.
 
 ## 0.1.0
 

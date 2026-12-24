@@ -1,6 +1,6 @@
 {
   "name": "daylater",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Run any Node.js app as if it were another date, without touching its code or your computer's clock.",
   "keywords": [
     "date",
@@ -9,6 +9,7 @@
     "clock",
     "cron",
     "testing",
+    "time-bomb",
     "developer-tools",
     "cli"
   ],
@@ -40,7 +41,7 @@
     "typecheck": "tsc",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "node --test --test-timeout=30000 \"test/*.test.ts\"",
+    "test": "node --test --test-timeout=120000 \"test/*.test.ts\"",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
     "prepack": "pnpm run build"
   },
@@ -48,8 +49,10 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
+    "jest": "^30.5.2",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
   }
 }

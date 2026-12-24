@@ -129,5 +129,9 @@
     install(now, offset, shifted)
     shiftVmContexts(now, offset, shifted)
     if (DAYLATER_SESSION) reportStart(DAYLATER_SESSION)
+    if (process.env.DAYLATER_CHECK) {
+      const load = process.getBuiltinModule('node:module').createRequire(__filename)
+      load(__filename.replace(/preload(\.c[jt]s)$/, 'evidence$1'))
+    }
   }
 }

@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { daylater, finish, startDaylater } from './helpers.ts'
+
+const windows = process.platform === 'win32'
+
+describe('daylater check', { concurrency: true }, () => {
+  const project = (name: string) => fileURLToPath(new URL(`projects/${name}`, import.meta.url))
+  const bin = (name: string) => fileURLToPath(new URL(`../node_modules/${name}`, import.meta.url))
+  const check = (name: string, ...args: string[]) =>
+    daylater(['check', '--json', ...args], { cwd: project(name) })
+  const TWO_DAYS = ['--on', '2100-03-01,2100-03-02']
+
+  const commands = {
+    'node-test': ['node', '--test'],
+    vitest: ['node', bin('vitest/vitest.mjs'), 'run'],
+    jest: ['node', bin('jest/bin/jest.js')],
+  }
+  for (const [name, command] of Object.entries(commands)) {
+    test(`names the test that will fail, with ${name}`, async () => {
+      const { code, stdout, stderr } = await check(name, ...TWO_DAYS, ...command)
+      assert.equal(code, 1, stderr + stdout)
+      const { result, runners, tests, dates, failures } = JSON.parse(stdout)
+      assert.deepEqual([result, runners, tests], ['will-fail', [name.replace('-', ':')], 2])
+      assert.deepEqual(
+        dates.map(({ result }: { result: string }) => result),
+        ['passed', 'failed'],
+      )
+      assert.equal(failures.length, 1)
+      const [{ file, name: testName, cause, lasting, error }] = failures
+      // node:test says where test() was called.
+      assert.match(file, /^a\.test\.\w+$|^\.\.[\\/]shared\.cjs$/)
+      assert.deepEqual([testName, cause, lasting], ['coupon > is accepted', 'date', true])
+      assert.match(error, /Coupon expired/)
+    })
+  }
+
+  test('works next to the reporters of the project', async () => {
+    for (const options of [
+      ['--test-reporter=dot'],
+      ['--test-reporter=dot', '--test-reporter-destination=stdout'],
+    ]) {
+      const { code, stdout } = await check('node-test', '--on', '+1d', 'node', '--test', ...options)
+      assert.equal(code, 0, stdout)
+      assert.equal(JSON.parse(stdout).tests, 2)
+    }
+  })
+
+  test('never says ok when the date did not reach the tests', { skip: windows }, async () => {
+    const { code, stdout } = await check('replaced', '--on', '+1y', 'npm', 'test')
+    const { result, reason } = JSON.parse(stdout)
+    assert.deepEqual([code, result], [2, 'could-not-test'])
+    assert.match(reason, /The "test" script in package\.json replaces NODE_OPTIONS/)
+  })
+
+  /** Waits for a process that was just told to end. The timeout of the test is the limit. */
+  const hasEnded = async (file: string) => {
+    const pid = Number(readFileSync(file, 'utf8'))
+    for (;;) {
+      try {
+        process.kill(pid, 0)
+      } catch {
+        return
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  }
+  // Prints the id of a process that it leaves behind, and waits if it is told to.
+  const LEAVE = `const { spawn } = require('node:child_process')
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    child.unref()
+    require('node:fs').writeFileSync(process.argv[1], String(child.pid))
+    if (process.argv[2]) setInterval(() => {}, 1000)`
+
+  test('ends what the suite leaves running', { skip: windows }, async (t) => {
+    const folder = mkdtempSync(join(tmpdir(), 'daylater test '))
+    t.after(() => rmSync(folder, { recursive: true }))
+    const file = join(folder, 'pid')
+    await check('node-test', '--on', '+1d', 'node', '-e', LEAVE, file)
+    await hasEnded(file)
+  })
+
+  test('stops everything when it is told to', { skip: windows }, async (t) => {
+    const folder = mkdtempSync(join(tmpdir(), 'daylater test '))
+    t.after(() => rmSync(folder, { recursive: true }))
+    const file = join(folder, 'pid')
+    const args = ['check', 'node', '-e', LEAVE, file, 'wait']
+    const child = startDaylater(args, { env: { TMPDIR: folder } })
+    const result = finish(child)
+    while (!existsSync(file) || readFileSync(file, 'utf8') === '') {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    child.kill('SIGINT')
+    assert.equal((await result).signal, 'SIGINT')
+    await hasEnded(file)
+    assert.deepEqual(readdirSync(folder), ['pid'])
+  })
+
+  test('explains itself to a person', async () => {
+    const command = ['node', '--test']
+    const { stdout, stderr } = await daylater(['check', ...TWO_DAYS, ...command], {
+      cwd: project('node-test'),
+    })
+    assert.match(stderr, /Running "node --test" on the real date/)
+    assert.match(
+      stdout,
+      /^1 test will start failing:\n\n {2}\S+shared\.cjs > coupon > is accepted\n/,
+    )
+    assert.match(stdout, /from Tue 2100-03-02 \(it still passes on Mon 2100-03-01\)/)
+    assert.match(stdout, /npx daylater 2100-03-02T00:00 node --test/)
+  })
+
+  test('knows when only the workers kept the real date', async () => {
+    const { code, stdout } = await check('lost-workers', '--on', '+1y', ...commands.vitest)
+    const { result, reason, dates } = JSON.parse(stdout)
+    assert.deepEqual([code, result], [2, 'could-not-test'])
+    assert.match(reason, /these tests ran with the real date: .*a\.test\.mjs/)
+    assert.equal(dates[0].result, 'not tested')
+  })
+
+  test('a suite that already fails', async () => {
+    const { code, stdout } = await check('node-test', 'node', '-e', 'process.exit(1)')
+    assert.equal(code, 2)
+    assert.match(JSON.parse(stdout).reason, /already fails today/)
+  })
+
+  const refused: [args: string[], message: RegExp][] = [
+    [[], /Say how to run your tests/],
+    [['--on'], /--on needs dates/],
+    [['--on', '-1d', 'node'], /is not in the future/],
+    [['--nope', 'node'], /There is no option --nope/],
+    [['+1y', 'npm', 'test'], /daylater check --on \+1y npm test/],
+    [['npm', 'test', '--on', '+1y'], /--on goes before the command/],
+    [['npx', 'vitest', '--watch'], /never ends/],
+    [['there-is-no-such-command'], /There is no command/],
+  ]
+  for (const [args, message] of refused) {
+    test(`refuses: daylater check ${args.join(' ')}`, async () => {
+      const { code, stderr } = await daylater(['check', ...args])
+      assert.equal(code, 2)
+      assert.match(stderr, message)
+    })
+  }
+})

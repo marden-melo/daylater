@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs'
 import { constants } from 'node:os'
-import { findScriptThatReplacesOptions, withPreload } from './node-options.ts'
-import { CommandNotFound, run } from './run.ts'
+import { check } from './check-cli.ts'
+import { findScriptThatReplacesOptions, watches, withPreload } from './node-options.ts'
+import { CommandNotFound, run, Stopped } from './run.ts'
 import { listSessions, removeSession, startedFile, writeSession } from './session.ts'
 import type { Session } from './session.ts'
 import { version } from './version.ts'
-import { formatDate, parseWhen, UsageError } from './when.ts'
+import { formatDate, parseWhen, realNow, UsageError } from './when.ts'
 import type { When } from './when.ts'
 
 const NO_NODE_WARNING_AFTER_MS = 5000
@@ -17,6 +18,7 @@ const HELP = `
   Usage
     daylater <when> <command>       run the command on that date
     daylater jump <when>            change the date of an app that is running
+    daylater check <test command>   find the tests that will fail on a future date
 
   When
     +31d  +1mo  -2w  +1y6mo  +12h   from now: s, min, h, d, w, mo, y
@@ -28,6 +30,8 @@ const HELP = `
   Options
     --allow-production              run even if NODE_ENV is production
     --pid <n>                       with jump, which app to change if there are many
+    --on <when,when>                with check, the dates to try instead of the usual ones
+    --json                          with check, print the result as JSON
     -h, --help
     -v, --version
 
@@ -35,6 +39,7 @@ const HELP = `
     daylater +31d pnpm dev
     daylater 2028-02-29 node server.js
     daylater jump +1d
+    daylater check pnpm test
     TZ=America/New_York daylater 2027-03-14T01:59 node server.js
 
   After a jump, timers that were already waiting keep their real delay.
@@ -42,6 +47,15 @@ const HELP = `
 `
 
 const say = (message: string) => process.stderr.write(`daylater: ${message}\n`)
+
+function refuseProduction(allowed: boolean): void {
+  if (process.env.NODE_ENV !== 'production' || allowed) return
+  throw new UsageError(
+    'NODE_ENV is production, so nothing was started. An app with the wrong date can charge ' +
+      'customers, expire sessions and save wrong records. ' +
+      'If this is not a real production system, add --allow-production.',
+  )
+}
 
 interface Options {
   when: string
@@ -81,12 +95,6 @@ function readOptions(args: string[]): Options {
   return { ...options, when, rest: rest[0] === '--' ? rest.slice(1) : rest }
 }
 
-/** The real date, even if this command also runs under daylater. */
-function realNow(): number {
-  const shifted = (globalThis as Record<symbol, unknown>)[Symbol.for('daylater')]
-  return Date.now() - (typeof shifted === 'function' ? (shifted() as number) : 0)
-}
-
 function describe({ date, note }: When, real: number): string {
   const isReal = Math.abs(date.getTime() - real) < 1000
   const reminder = isReal ? ', the real date.' : `. It is really ${formatDate(new Date(real))}.`
@@ -113,13 +121,7 @@ async function start(args: string[]): Promise<number> {
   if (program === undefined) {
     throw new UsageError(`Say which command to run: daylater ${text} pnpm dev`)
   }
-  if (process.env.NODE_ENV === 'production' && !allowProduction) {
-    throw new UsageError(
-      'NODE_ENV is production, so nothing was started. An app with the wrong date can charge ' +
-        'customers, expire sessions and save wrong records. ' +
-        'If this is not a real production system, add --allow-production.',
-    )
-  }
+  refuseProduction(allowProduction)
 
   const command: [string, ...string[]] = [program, ...programArgs]
   const cwd = process.cwd()
@@ -208,6 +210,49 @@ function chooseSession(sessions: Session[], pid: number | undefined): Session {
   throw new UsageError(problem + list.join(''))
 }
 
+function startCheck(args: string[]): Promise<number> {
+  let on: string | undefined
+  let json = false
+  let allowProduction = false
+  let rest = args
+  while (rest[0]?.startsWith('-')) {
+    const [name, value] = rest
+    rest = rest.slice(1)
+    if (name === '--') break
+    if (name === '-h' || name === '--help') {
+      console.log(HELP)
+      return Promise.resolve(0)
+    }
+    if (name === '--json') json = true
+    else if (name === '--allow-production') allowProduction = true
+    else if (name === '--on') {
+      if (value === undefined) throw new UsageError('--on needs dates, such as +7d,+1y.')
+      on = value
+      rest = rest.slice(1)
+    } else throw new UsageError(`There is no option ${name} in daylater check.`)
+  }
+  const [program, ...programArgs] = rest
+  if (program === undefined) {
+    throw new UsageError('Say how to run your tests: daylater check pnpm test')
+  }
+  if (/^\+\d/.test(program)) {
+    const command = programArgs.join(' ') || 'pnpm test'
+    throw new UsageError(`The dates go in --on: daylater check --on ${program} ${command}`)
+  }
+  if (programArgs.includes('--on')) {
+    throw new UsageError('--on goes before the command: daylater check --on +1y pnpm test')
+  }
+  if (watches([program, ...programArgs], process.cwd())) {
+    throw new UsageError('This command waits for changes and never ends. Use one that runs once.')
+  }
+  refuseProduction(allowProduction)
+  return check({ command: [program, ...programArgs], on, json }).catch((error) => {
+    // Its exit codes have meanings of their own.
+    if (error instanceof CommandNotFound) throw new UsageError(error.message)
+    throw error
+  })
+}
+
 async function main(args: string[]): Promise<number> {
   const [first] = args
   if (first === undefined || first === '-h' || first === '--help') {
@@ -218,13 +263,15 @@ async function main(args: string[]): Promise<number> {
     console.log(version)
     return 0
   }
+  if (first === 'check') return startCheck(args.slice(1))
   return first === 'jump' ? jump(args.slice(1)) : start(args)
 }
 
 try {
   process.exitCode = await main(process.argv.slice(2))
 } catch (error) {
-  if (!(error instanceof UsageError || error instanceof CommandNotFound)) throw error
+  if (error instanceof Stopped) process.kill(process.pid, error.signal)
+  else if (!(error instanceof UsageError || error instanceof CommandNotFound)) throw error
   say(error.message)
   process.exitCode = error instanceof CommandNotFound ? 127 : 2
 }

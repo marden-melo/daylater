@@ -79,6 +79,7 @@ npx daylater check npm test
   test/coupon.test.js > renews next month
     only on Sun 2027-01-31
     renewed in the wrong month
+    2 !== 1
 
   test/coupon.test.js > coupon > gives the discount
     from Thu 2027-08-05 (it still passes on Wed 2027-08-04)
@@ -95,9 +96,9 @@ It runs the suite on the real date and then once for each of these:
 - three years from now
 - the next day the clock changes, if your time zone has one
 
-That is five or six runs of your suite, one after the other. It says how long they will take after the first one. To choose the dates yourself: `npx daylater check --on +30d,+1y npm test`
+That is five or six runs of your suite, one after the other. After the first one it says how long the others will take. A failure adds about five to eight runs, to be sure of it. To choose the dates yourself: `npx daylater check --on +30d,+1y npm test`
 
-**Before it blames the date**, a failure has to happen twice on that date and not on the real one. Then it looks for the first day, for up to five minutes. These are listed apart:
+**Before it blames the date**, a failure has to happen twice on that date and not on the real one. A failure on a single date has to happen four times. Then it looks for the first day, for up to five minutes. These are listed apart:
 
 - **Tests that fail at random.**
 - **Tests that also fail one hour from now.** They compare your date with something that keeps the real one, such as a database or a file, and would pass on the day.
@@ -113,7 +114,7 @@ That is five or six runs of your suite, one after the other. It says how long th
 
 It names the tests of `node:test`, Vitest and Jest. With Mocha, AVA, tape, tap, Jasmine or uvu it shows the end of the output instead. With `--json`, stdout has only the result.
 
-Tests that set their own date keep working. What your tests write is written once per run, so use a test database.
+Tests that set their own date keep working. Your tests write their data again on every run, some of it with future dates, so use a test database.
 
 ### Every week, on GitHub Actions
 

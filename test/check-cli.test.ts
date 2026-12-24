@@ -114,6 +114,14 @@ describe('daylater check', { concurrency: true }, () => {
     assert.match(stdout, /npx daylater 2100-03-02T00:00 node --test/)
   })
 
+  test('knows when only the workers kept the real date', async () => {
+    const { code, stdout } = await check('lost-workers', '--on', '+1y', ...commands.vitest)
+    const { result, reason, dates } = JSON.parse(stdout)
+    assert.deepEqual([code, result], [2, 'could-not-test'])
+    assert.match(reason, /these tests ran with the real date: .*a\.test\.mjs/)
+    assert.equal(dates[0].result, 'not tested')
+  })
+
   test('a suite that already fails', async () => {
     const { code, stdout } = await check('node-test', 'node', '-e', 'process.exit(1)')
     assert.equal(code, 2)
@@ -128,6 +136,7 @@ describe('daylater check', { concurrency: true }, () => {
     [['+1y', 'npm', 'test'], /daylater check --on \+1y npm test/],
     [['npm', 'test', '--on', '+1y'], /--on goes before the command/],
     [['npx', 'vitest', '--watch'], /never ends/],
+    [['there-is-no-such-command'], /There is no command/],
   ]
   for (const [args, message] of refused) {
     test(`refuses: daylater check ${args.join(' ')}`, async () => {

@@ -246,7 +246,11 @@ function startCheck(args: string[]): Promise<number> {
     throw new UsageError('This command waits for changes and never ends. Use one that runs once.')
   }
   refuseProduction(allowProduction)
-  return check({ command: [program, ...programArgs], on, json })
+  return check({ command: [program, ...programArgs], on, json }).catch((error) => {
+    // Its exit codes have meanings of their own.
+    if (error instanceof CommandNotFound) throw new UsageError(error.message)
+    throw error
+  })
 }
 
 async function main(args: string[]): Promise<number> {

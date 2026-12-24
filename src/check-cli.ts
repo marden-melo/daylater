@@ -40,7 +40,8 @@ export async function check({ command, on, json }: CheckOptions): Promise<number
       line('today', 'passed', countTests(run), run.milliseconds)
       note(
         `\n${plural(dates.length, 'more run')}, about ${duration(dates.length * run.milliseconds)}. ` +
-          `A failure adds a few runs, and up to ${duration(NARROW_LIMIT_MS)} to find its first day.\n`,
+          `If something fails, being sure of it takes about 5 to 8 more, ` +
+          `and finding its first day up to ${duration(NARROW_LIMIT_MS)}.\n`,
       )
     },
     checked: (date) =>
@@ -155,7 +156,8 @@ function toText(
     const names = new Set(unsure.map((test) => `  ${describeTest(test)}`))
     lines.push(...names)
   }
-  const fewest = Math.min(...dates.map(({ tests }) => tests))
+  const tested = dates.filter(({ result }) => result !== 'not tested')
+  const fewest = Math.min(...tested.map(({ tests }) => tests))
   if (fewest < countTests(today)) {
     lines.push(
       '',

@@ -11,9 +11,15 @@ export default defineConfig(
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {
-    files: ['test/*.cjs'],
+    files: ['test/**/*.cjs'],
     languageOptions: {
-      globals: { __filename: 'readonly', console: 'readonly', process: 'readonly' },
+      globals: {
+        module: 'readonly',
+        require: 'readonly',
+        __filename: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+      },
     },
   },
 )

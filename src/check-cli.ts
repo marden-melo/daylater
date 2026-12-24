@@ -63,7 +63,7 @@ export async function check({ command, on, json }: CheckOptions): Promise<number
   } else if (reason !== undefined) {
     const script = findScriptThatReplacesOptions(command, process.cwd())
     if (script !== undefined) {
-      reason += `. The "${script}" script in package.json replaces NODE_OPTIONS: start the value with $NODE_OPTIONS`
+      reason += `. The "${script}" script in package.json replaces NODE_OPTIONS. Write NODE_OPTIONS="$NODE_OPTIONS ..." in it`
     }
   }
   const { failures } = examination

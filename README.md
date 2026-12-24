@@ -157,7 +157,7 @@ What your app saves stays saved with the date it saw. Use a database you can thr
 daylater loads a small file in every Node.js process through `NODE_OPTIONS`, and keeps the options you already have. A process misses it when:
 
 - **A script replaces `NODE_OPTIONS`.** Write `NODE_OPTIONS="$NODE_OPTIONS --inspect"` instead of `NODE_OPTIONS=--inspect`. daylater warns you when it sees this in the script you run.
-- **It was started with an empty environment**, as in `spawn(command, { env: {} })`.
+- **It was started with an empty environment**, as in `spawn(command, { env: {} })`. The same goes for a `Worker` with an `env` of its own.
 - **It was already running**, as a daemon or a container.
 - **The code runs inside `vm.runInNewContext`.** `vm.createContext`, which Jest uses, works.
 

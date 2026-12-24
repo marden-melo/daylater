@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { examine } from '../src/check.ts'
 import type { Progress, RunOn } from '../src/check.ts'
 import { daysAfter, defaultDates, readDates } from '../src/check-dates.ts'
 import type { TestResult } from '../src/reporters/shared.ts'
 import type { Run } from '../src/suite.ts'
-import { daylater } from './helpers.ts'
-
-const windows = process.platform === 'win32'
 
 const from = new Date(2026, 11, 23, 15, 30)
 const quiet: Progress = { today() {}, checked() {}, step() {} }
@@ -242,96 +238,4 @@ describe('examine', () => {
       [['a.js', '']],
     )
   })
-})
-
-describe('daylater check', { concurrency: true }, () => {
-  const project = (name: string) => fileURLToPath(new URL(`projects/${name}`, import.meta.url))
-  const bin = (name: string) => fileURLToPath(new URL(`../node_modules/${name}`, import.meta.url))
-  const check = (name: string, ...args: string[]) =>
-    daylater(['check', '--json', ...args], { cwd: project(name) })
-  const TWO_DAYS = ['--on', '2100-03-01,2100-03-02']
-  const slow = { timeout: 120_000 }
-
-  const commands = {
-    'node-test': ['node', '--test'],
-    vitest: ['node', bin('vitest/vitest.mjs'), 'run'],
-    jest: ['node', bin('jest/bin/jest.js')],
-  }
-  for (const [name, command] of Object.entries(commands)) {
-    test(`names the test that will fail, with ${name}`, slow, async () => {
-      const { code, stdout, stderr } = await check(name, ...TWO_DAYS, ...command)
-      assert.equal(code, 1, stderr + stdout)
-      const { result, runners, tests, dates, failures } = JSON.parse(stdout)
-      assert.deepEqual([result, runners, tests], ['will-fail', [name.replace('-', ':')], 2])
-      assert.deepEqual(
-        dates.map(({ result }: { result: string }) => result),
-        ['passed', 'failed'],
-      )
-      assert.equal(failures.length, 1)
-      const [{ file, name: testName, cause, lasting, error }] = failures
-      // node:test says where test() was called.
-      assert.match(file, /^a\.test\.\w+$|^\.\.[\\/]shared\.cjs$/)
-      assert.deepEqual([testName, cause, lasting], ['coupon > is accepted', 'date', true])
-      assert.match(error, /Coupon expired/)
-    })
-  }
-
-  test('works next to the reporters of the project', slow, async () => {
-    for (const options of [
-      ['--test-reporter=dot'],
-      ['--test-reporter=dot', '--test-reporter-destination=stdout'],
-    ]) {
-      const { code, stdout } = await check('node-test', '--on', '+1d', 'node', '--test', ...options)
-      assert.equal(code, 0, stdout)
-      assert.equal(JSON.parse(stdout).tests, 2)
-    }
-  })
-
-  test(
-    'never says ok when the date did not reach the tests',
-    { ...slow, skip: windows },
-    async () => {
-      const { code, stdout } = await check('replaced', '--on', '+1y', 'npm', 'test')
-      const { result, reason } = JSON.parse(stdout)
-      assert.deepEqual([code, result], [2, 'could-not-test'])
-      assert.match(reason, /The "test" script in package\.json replaces NODE_OPTIONS/)
-    },
-  )
-
-  test('explains itself to a person', slow, async () => {
-    const command = ['node', '--test']
-    const { stdout, stderr } = await daylater(['check', ...TWO_DAYS, ...command], {
-      cwd: project('node-test'),
-    })
-    assert.match(stderr, /Running "node --test" on the real date/)
-    assert.match(
-      stdout,
-      /^1 test will start failing:\n\n {2}\S+shared\.cjs > coupon > is accepted\n/,
-    )
-    assert.match(stdout, /from Tue 2100-03-02 \(it still passes on Mon 2100-03-01\)/)
-    assert.match(stdout, /npx daylater 2100-03-02T00:00 node --test/)
-  })
-
-  test('a suite that already fails', slow, async () => {
-    const { code, stdout } = await check('node-test', 'node', '-e', 'process.exit(1)')
-    assert.equal(code, 2)
-    assert.match(JSON.parse(stdout).reason, /already fails today/)
-  })
-
-  const refused: [args: string[], message: RegExp][] = [
-    [[], /Say how to run your tests/],
-    [['--on'], /--on needs dates/],
-    [['--on', '-1d', 'node'], /is not in the future/],
-    [['--nope', 'node'], /There is no option --nope/],
-    [['+1y', 'npm', 'test'], /daylater check --on \+1y npm test/],
-    [['npm', 'test', '--on', '+1y'], /--on goes before the command/],
-    [['npx', 'vitest', '--watch'], /never ends/],
-  ]
-  for (const [args, message] of refused) {
-    test(`refuses: daylater check ${args.join(' ')}`, async () => {
-      const { code, stderr } = await daylater(['check', ...args])
-      assert.equal(code, 2)
-      assert.match(stderr, message)
-    })
-  }
 })

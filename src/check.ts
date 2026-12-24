@@ -58,7 +58,7 @@ const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
 
 /** A suite can be slower on another date, but not this much. */
-const timeLimit = (milliseconds: number) => Math.max(60_000, milliseconds * 5)
+const timeLimit = (milliseconds: number) => Math.max(30_000, milliseconds * 5)
 
 type Failing = Map<string, TestResult>
 

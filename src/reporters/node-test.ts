@@ -3,7 +3,7 @@ import { withoutReporter } from '../node-options.ts'
 import { messageOf, writeReport } from './shared.ts'
 import type { TestResult } from './shared.ts'
 
-type TestError = Error & { failureType?: string }
+type TestError = Error & { failureType?: string; exitCode?: number; signal?: string }
 
 // What the tests start is not part of this suite, and must not get this reporter.
 process.env.DAYLATER_IN_RUNNER = '1'
@@ -43,7 +43,10 @@ export default async function* report(events: AsyncIterable<TestEvent>): AsyncGe
     }
     if (error && test.status !== 'skipped') {
       test.status = 'failed'
-      test.error = messageOf(error.cause ?? error)
+      test.error =
+        isFile && error.exitCode !== undefined
+          ? `The file stopped with ${error.signal ?? `exit code ${error.exitCode}`}.`
+          : messageOf(error.cause ?? error)
     }
     tests.push(test)
   }

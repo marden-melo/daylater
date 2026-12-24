@@ -32,6 +32,12 @@ node src/cli.ts +31d node -p "new Date()"
 | `src/session.ts`      | The file that `daylater jump` changes and the app reads     |
 | `src/run.ts`          | Runs the command and passes signals and the exit code along |
 | `src/cli.ts`          | The command line                                            |
+| `src/check-cli.ts`    | Prints what `daylater check` found                          |
+| `src/check.ts`        | Decides which failures to blame on the date                 |
+| `src/check-dates.ts`  | Chooses the dates                                           |
+| `src/suite.ts`        | Runs a test suite once and proves which date it saw         |
+| `src/evidence.cts`    | Runs inside the tests and records what `suite.ts` needs     |
+| `src/reporters/`      | Read the results of `node:test`, Vitest and Jest            |
 
 ## Rules for the preload
 

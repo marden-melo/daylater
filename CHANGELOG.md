@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Find the tests that will fail on a future date: `daylater check npm test`. It runs the suite on dates that break date code, confirms each failure and finds the first day it happens.
+
 ## 0.1.0
 
 First version.

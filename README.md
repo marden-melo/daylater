@@ -63,6 +63,82 @@ This is what each one did with a job set for midnight:
 | `node-schedule` 2.1 | Ran at midnight     | Kept its old delay           |
 | `cron` 5.0          | Ran at midnight     | Kept its old delay           |
 
+<a id="check"></a>
+
+## Find tests that will fail on a future date
+
+Some tests pass today and break on a day that is already set: a fixture expires, a month has 28 days, the year changes. Then the build is red for everyone and nobody touched the code. To see it before:
+
+```sh
+npx daylater check npm test
+```
+
+```
+2 tests will start failing:
+
+  test/coupon.test.js > renews next month
+    only on Sun 2027-01-31
+    renewed in the wrong month
+
+  test/coupon.test.js > coupon > gives the discount
+    from Thu 2027-08-05 (it still passes on Wed 2027-08-04)
+    This coupon has expired
+
+To see it: npx daylater 2027-01-31T21:53 npm test
+```
+
+It runs the suite on the real date and then once for each of these:
+
+- the next New Year's Day
+- the next day 31 before a shorter month
+- the next February 29
+- three years from now
+- the next day the clock changes, if your time zone has one
+
+That is five or six runs of your suite, one after the other. It says how long they will take after the first one. To choose the dates yourself: `npx daylater check --on +30d,+1y npm test`
+
+**Before it blames the date**, a failure has to happen twice on that date and not on the real one. Then it looks for the first day, for up to five minutes. These are listed apart:
+
+- **Tests that fail at random.**
+- **Tests that also fail one hour from now.** They compare your date with something that keeps the real one, such as a database or a file, and would pass on the day.
+- **Errors that may come from a real server**, such as an expired token, when the test fails on every date.
+
+**It says "could not test", never "ok"**, when it can't show that the tests saw the date: a script replaced `NODE_OPTIONS`, the results came from a cache, or the tests ran in a browser.
+
+| Exit code | Meaning                                                     |
+| --------- | ----------------------------------------------------------- |
+| `0`       | Nothing failed because of the date                          |
+| `1`       | Some test will fail                                         |
+| `2`       | Could not test, or the suite already fails on the real date |
+
+It names the tests of `node:test`, Vitest and Jest. With Mocha, AVA, tape, tap, Jasmine or uvu it shows the end of the output instead. With `--json`, stdout has only the result.
+
+Tests that set their own date keep working. What your tests write is written once per run, so use a test database.
+
+### Every week, on GitHub Actions
+
+```yaml
+name: Future dates
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx daylater check npm test
+        env:
+          TZ: America/New_York # UTC never changes the clock
+```
+
 ## What keeps the real date
 
 Only the JavaScript that runs in Node.js sees the new date. The rest of the world does not:
@@ -91,11 +167,11 @@ If `NODE_ENV` is `production`, daylater refuses to start. An app with the wrong 
 
 ## Tested with
 
-Next.js 16.5 (Turbopack and webpack: pages, routes, the edge runtime and middleware), Vite 8.4, tsx 4.23, Jest 30.5 and Vitest 5.1, on macOS. The tests run on Node.js 22, 24 and 26. `Temporal` works where Node.js has it.
+Next.js 16.5 (Turbopack and webpack: pages, routes, the edge runtime and middleware), Vite 8.4, tsx 4.23, Jest 30.5 and Vitest 5.1, on macOS. `daylater check` also with Jest 29.7, Vitest 1.6 to 4.1 and Mocha 12.0. The tests run on Node.js 22, 24 and 26. `Temporal` works where Node.js has it.
 
 It needs Node.js 22.18 or newer and has no dependencies.
 
-Inside tests, [`@sinonjs/fake-timers`](https://github.com/sinonjs/fake-timers) or the fake timers of your test runner are a better fit: they also control `setTimeout`. For programs that are not Node.js, see [libfaketime](https://github.com/wolfcw/libfaketime).
+To set the date inside one test, [`@sinonjs/fake-timers`](https://github.com/sinonjs/fake-timers) or the fake timers of your test runner are a better fit: they also control `setTimeout`. For programs that are not Node.js, see [libfaketime](https://github.com/wolfcw/libfaketime).
 
 ## Contributing
 

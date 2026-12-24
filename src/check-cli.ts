@@ -193,7 +193,12 @@ function firstLines(error: string): string {
 }
 
 const tail = (output: string) =>
-  stripVTControlCharacters(output).trimEnd().split('\n').slice(-25).join('\n')
+  stripVTControlCharacters(output)
+    .replace(/\n\s*\n(\s*\n)+/g, '\n\n')
+    .trimEnd()
+    .split('\n')
+    .slice(-25)
+    .join('\n')
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 

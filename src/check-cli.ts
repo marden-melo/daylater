@@ -96,6 +96,7 @@ function toJson(
     realDate: from,
     runners: today.runners,
     tests: countTests(today),
+    programs: today.programs.map((file) => pathOf({ file })),
     dates,
     failures: failures.map((failure) => ({
       file: pathOf(failure),
@@ -141,8 +142,11 @@ function toText(
     const runs = plural(dates.length, 'date')
     lines.push(`ok: nothing failed because of the date, on ${runs}.`)
     if (today.runners.length === 0) {
+      const files = today.programs.map((file) => pathOf({ file })).join(', ')
       lines.push(
-        'daylater can only read node:test, Vitest and Jest, so it did not count the tests.',
+        '',
+        `daylater can't read the results of this test runner. These saw the date: ${files}.`,
+        'If your tests run somewhere else, they were not tested.',
       )
     }
   }
@@ -152,8 +156,11 @@ function toText(
     lines.push(...names)
   }
   const fewest = Math.min(...dates.map(({ tests }) => tests))
-  if (outcome === 'ok' && fewest < countTests(today)) {
-    lines.push('', `Only ${fewest} of the ${countTests(today)} tests ran on some of the dates.`)
+  if (fewest < countTests(today)) {
+    lines.push(
+      '',
+      `On some date only ${fewest} of the ${countTests(today)} tests ran. The others were not tested on it.`,
+    )
   }
   if (servers.length > 0 && byDate.length > 0) {
     lines.push('', `The tests used servers that keep the real date: ${servers.join(', ')}.`)

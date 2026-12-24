@@ -100,6 +100,9 @@ export async function examine(
   const result: Examination = { today, dates: [], failures: [], unsure: [], servers: [] }
   if (failingTests(today).size > 0) return result
   if (today.unproven !== undefined) return { ...result, untested: today.unproven }
+  if (today.runners.length > 0 && countTests(today) === 0) {
+    return { ...result, untested: 'no test ran' }
+  }
   progress.today(today)
 
   const servers = new Set<string>()

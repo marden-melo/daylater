@@ -31,10 +31,15 @@ export default async function* report(events: AsyncIterable<TestEvent>): AsyncGe
     if (isGroup && (!error || error.failureType === 'subtestsFailed')) continue
     // When a file breaks before its first test, the name of the test is the file.
     const isFile = nesting === 0 && error !== undefined && file.endsWith(name)
+    // When a hook fails, the tests after it are cancelled. The hook is reported on its own.
+    const isSkipped =
+      data.skip !== undefined ||
+      data.todo !== undefined ||
+      error?.failureType === 'cancelledByParent'
     const test: TestResult = {
       file,
       name: isFile ? '' : [...names.slice(0, nesting), name].join(' > '),
-      status: data.skip !== undefined || data.todo !== undefined ? 'skipped' : 'passed',
+      status: isSkipped ? 'skipped' : 'passed',
     }
     if (error && test.status !== 'skipped') {
       test.status = 'failed'

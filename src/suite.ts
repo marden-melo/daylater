@@ -17,6 +17,8 @@ export interface Run {
   /** Empty when the test runner is not one that daylater can read. */
   tests: TestResult[]
   runners: string[]
+  /** The files that saw the date, when daylater can't read the results of the test runner. */
+  programs: string[]
   /** Why this run says nothing about the date it had. */
   unproven?: string
   /** Servers it used whose clock did not move with the tests. */
@@ -70,7 +72,7 @@ async function runOnce(
     delete env.DAYLATER_IN_RUNNER
     const { code, output, timedOut } = await runCaptured(command, env, limit)
     const end = realNow()
-    const { reports, scripts, network } = readRecords(folder)
+    const { reports, scripts, network, lost } = readRecords(folder)
     const sawRealDate = ({ startedAt }: TestResult) =>
       startedAt !== undefined && startedAt > start - TOLERANCE_MS && startedAt < end + TOLERANCE_MS
     const moved = Math.abs(offset) > end - start + 2 * TOLERANCE_MS
@@ -80,7 +82,8 @@ async function runOnce(
       milliseconds: end - start,
       tests: reports.flatMap(({ tests }) => tests),
       runners: [...new Set(reports.map(({ runner }) => runner))].toSorted(),
-      unproven: findUnproven(reports, scripts, moved ? sawRealDate : () => false),
+      programs: reports.length > 0 ? [] : [...new Set(scripts.filter(runsTests))].toSorted(),
+      unproven: findUnproven(reports, scripts, lost, moved ? sawRealDate : () => false),
       servers: findServers(network),
       output,
     }
@@ -98,10 +101,15 @@ function readRecords(folder: string) {
   const reports: Report[] = []
   const scripts: string[] = []
   let network: string[] = []
+  let lost = false
   for (const name of readdirSync(folder)) {
     const text = readFileSync(join(folder, name), 'utf8')
     if (name === 'network') {
       network = text.split('\n')
+      continue
+    }
+    if (name.startsWith('lost-')) {
+      lost = true
       continue
     }
     try {
@@ -111,15 +119,18 @@ function readRecords(folder: string) {
       // The process was stopped while it wrote this.
     }
   }
-  return { reports, scripts, network }
+  return { reports, scripts, network, lost }
 }
 
 function findUnproven(
   reports: Report[],
   scripts: string[],
+  lost: boolean,
   sawRealDate: (test: TestResult) => boolean,
 ): string | undefined {
   if (reports.length === 0) {
+    if (scripts.some((script) => OTHER_RUNNERS.test(packageOf(script) ?? ''))) return undefined
+    if (lost) return 'a script of the project started Node.js without the new date'
     if (scripts.some(runsTests)) return undefined
     return scripts.length === 0
       ? 'no Node.js process started with the new date'
@@ -138,12 +149,17 @@ function findUnproven(
   return `these tests ran with the real date: ${first}${others}`
 }
 
-/** Whether a program is a file of the project, or a test runner that runs the tests itself. */
-function runsTests(script: string): boolean {
-  if (script === '') return false
+/** The package in node_modules that a program is from. */
+function packageOf(script: string): string | undefined {
   const parts = script.split(sep)
   const modules = parts.lastIndexOf('node_modules')
-  if (modules !== -1) return OTHER_RUNNERS.test(parts[modules + 1] ?? '')
+  return modules === -1 ? undefined : parts[modules + 1]
+}
+
+/** Whether a program is a file of the project, or a test runner that runs the tests itself. */
+function runsTests(script: string): boolean {
+  const name = packageOf(script)
+  if (name !== undefined) return OTHER_RUNNERS.test(name)
   return script.startsWith(realPath(process.cwd()) + sep)
 }
 

@@ -31,7 +31,15 @@ function runner(suite: Suite, more: (date: Date) => Partial<Run> = () => ({})) {
       return { file: 'a.test.js', name, status: failed ? 'failed' : 'passed', error }
     })
     const passed = tests.every(({ status }) => status === 'passed')
-    const base = { passed, timedOut: false, milliseconds: 1000, tests, servers: [], output: '' }
+    const base = {
+      passed,
+      timedOut: false,
+      milliseconds: 1000,
+      tests,
+      programs: [],
+      servers: [],
+      output: '',
+    }
     return { ...base, runners: ['vitest'], ...more(now) }
   }
   return { runs, runOn }
@@ -201,6 +209,11 @@ describe('examine', () => {
     assert.match((await run(runOn)).untested!, /vitest did not run again/)
   })
 
+  test('a suite without tests is not a pass', async () => {
+    const { untested, dates } = await run(runner({}).runOn)
+    assert.deepEqual([untested, dates], ['no test ran', []])
+  })
+
   test('a failure without test names is reported for the whole command', async () => {
     const unnamed = (date: Date) => {
       const passed = date < new Date('2028-01-01')
@@ -220,7 +233,7 @@ describe('examine', () => {
       const failed = date !== undefined && date > new Date('2028-01-01')
       const status = failed ? 'failed' : 'passed'
       const tests: TestResult[] = [{ file: 'a.js', name: `took ${++run} ms`, status }]
-      const base = { timedOut: false, milliseconds: 1000, servers: [], output: '' }
+      const base = { timedOut: false, milliseconds: 1000, programs: [], servers: [], output: '' }
       return { ...base, passed: !failed, tests, runners: ['jest'] }
     }
     const { failures } = await examine(from, readDates(DATES, from), runOn, quiet)

@@ -170,6 +170,17 @@ describe('examine', () => {
     assert.equal((await run(runner({ token }).runOn)).failures[0]!.cause, 'date')
   })
 
+  test('a new certificate is refused by the real clock of Node.js, not by the date', async () => {
+    const refused = (date: Date) => date > daysAfter(from, 30) && 'certificate is not yet valid'
+    assert.equal((await run(runner({ refused }).runOn)).failures[0]!.cause, 'clocks')
+  })
+
+  test('two failures on a single date are not enough', async () => {
+    const { runOn } = runner({ unlucky: (_date, run) => run === 2 || run === 3 })
+    const { failures, unsure } = await run(runOn)
+    assert.deepEqual([failures.length, unsure.length], [0, 1])
+  })
+
   test('stops when the date does not reach the tests', async () => {
     const { runs, runOn } = runner({ fine: () => false }, (date) =>
       date > from ? { unproven: 'they ran with the real date' } : {},

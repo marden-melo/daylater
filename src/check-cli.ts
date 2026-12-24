@@ -128,8 +128,8 @@ function toText(
   add('date', allNamed ? `${plural(byDate.length, 'test')} will start failing:` : 'It will fail:')
   add(
     'clocks',
-    'Not blamed on the date. These also fail one hour from now, so they probably compare the ' +
-      'date with a database, a file or a program that keeps the real one:',
+    'Not blamed on the date. These fail as soon as the clock moves, so they probably compare it ' +
+      'with a database, a file or a program that keeps the real date:',
   )
   add(
     'server',

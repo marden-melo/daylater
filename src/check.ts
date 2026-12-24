@@ -9,7 +9,7 @@ export type RunOn = (date?: Date, limit?: number) => Promise<Run>
 export type Cause =
   /** It passes now and fails on the date. */
   | 'date'
-  /** It fails as soon as the clock moves, so it compares it with a clock that did not. */
+  /** It compares the date with a clock that did not move. */
   | 'clocks'
   /** It used a real server, and the error is one that servers give to a wrong clock. */
   | 'server'
@@ -75,11 +75,19 @@ function failingTests({ passed, timedOut, tests, output }: Run): Failing {
 
 /** What failed both times. The names of some tests change on each run, but not their files. */
 function inBoth(first: Failing, second: Failing): Failing {
-  const same = new Map([...first].filter(([key]) => second.has(key)))
-  if (same.size > 0) return same
+  const both: Failing = new Map()
   const files = new Set([...second.values()].map(({ file }) => file))
-  const byFile = [...first.values()].filter(({ file }) => files.has(file))
-  return new Map(byFile.map((test) => [keyOf({ ...test, name: '' }), { ...test, name: '' }]))
+  const sameName = new Set<string>()
+  for (const [key, test] of first) {
+    if (!second.has(key)) continue
+    both.set(key, test)
+    sameName.add(test.file)
+  }
+  for (const test of first.values()) {
+    if (!files.has(test.file) || sameName.has(test.file)) continue
+    both.set(keyOf({ ...test, name: '' }), { ...test, name: '' })
+  }
+  return both
 }
 
 export async function examine(
@@ -139,20 +147,47 @@ export async function examine(
     if (checked.result === 'not tested') break
   }
 
-  if (failing.some(({ size }) => size > 0)) {
-    progress.step('running once more on the real date, to be sure that the date is the cause')
+  const anyFailed = () => failing.some(({ size }) => size > 0)
+  /** Forgets the tests that fail without the help of the date. */
+  const compareWithToday = async () => {
     const now = failingTests(await run())
     for (const [index, tests] of failing.entries()) {
-      const again = now.has('\n') ? tests : inBoth(tests, now)
-      addUnsure(again, dates[index]!.date)
-      for (const [key, { file }] of tests) {
-        const sameFile = [...again.values()].some((test) => test.name === '' && test.file === file)
-        if (again.has(key) || sameFile) tests.delete(key)
-      }
+      const again = now.has('\n') ? new Map(tests) : inBoth(tests, now)
       if (again.size === 0) continue
+      addUnsure(again, dates[index]!.date)
       result.untested = 'some tests that failed on a date also failed again on the real one'
-      if (tests.size === 0) result.dates[index]!.result = 'unsure'
+      for (const [key, { file }] of tests) {
+        if (again.has(key) || again.has(keyOf({ file, name: '' }))) tests.delete(key)
+      }
     }
+  }
+  if (anyFailed()) {
+    progress.step('running once more on the real date, to be sure that the date is the cause')
+    await compareWithToday()
+  }
+  // Two failures on a single date can still be bad luck.
+  const alone = (tests: Failing) =>
+    [...tests.keys()].filter((key) => failing.filter((other) => other.has(key)).length === 1)
+  const doubtful = [...failing.entries()].filter(([, tests]) => alone(tests).length > 0)
+  if (doubtful.length > 0) {
+    progress.step('some tests failed on one date only, running it twice more')
+    for (const [index, tests] of doubtful) {
+      for (let times = 0; times < 2 && alone(tests).length > 0; times++) {
+        const again = inBoth(tests, failingTests(await run(dates[index]!.date)))
+        for (const key of alone(tests)) {
+          if (again.has(key)) continue
+          addUnsure(new Map([[key, tests.get(key)!]]), dates[index]!.date)
+          tests.delete(key)
+        }
+      }
+    }
+    if (anyFailed()) await compareWithToday()
+  }
+  for (const [index, tests] of failing.entries()) {
+    const date = result.dates[index]
+    if (date?.result === 'failed' && tests.size === 0) date.result = 'unsure'
+  }
+  if (anyFailed()) {
     result.failures = collectFailures(from, dates, failing)
     await findOtherClocks(from, result, run, servers, progress)
     await narrow(from, result.failures, run, today, progress)
@@ -162,6 +197,9 @@ export async function examine(
 
 export const countTests = ({ tests }: Run) =>
   tests.filter(({ status }) => status !== 'skipped').length
+
+/** Node.js checks certificates with the real date, so one that a test creates is too new for it. */
+const NEW_CERTIFICATE = /certificate is not yet valid|CERT_NOT_YET_VALID/
 
 function collectFailures(
   from: Date,
@@ -180,7 +218,7 @@ function collectFailures(
         file,
         name,
         error,
-        cause: 'date',
+        cause: NEW_CERTIFICATE.test(error) ? 'clocks' : 'date',
         dates: [dates[index]!.date],
         lasting: failing.slice(index).every((later) => later.has(key)),
         passedOn: index === 0 ? from : dates[index - 1]!.date,
@@ -205,7 +243,9 @@ async function findOtherClocks(
   servers: ReadonlySet<string>,
   progress: Progress,
 ): Promise<void> {
-  const always = failures.filter((failure) => failure.dates.length === dates.length)
+  const always = failures.filter(
+    (failure) => failure.cause === 'date' && failure.dates.length === dates.length,
+  )
   if (always.length === 0) return
   progress.step('some tests failed on every date, trying one hour from now')
   const failed = failingTests(await run(new Date(from.getTime() + HOUR_MS)))

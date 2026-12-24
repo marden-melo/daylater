@@ -55,6 +55,7 @@ test('finds commands that wait for changes', (t) => {
   writeFileSync(join(folder, 'package.json'), JSON.stringify({ scripts }))
   assert.equal(watches(['npm', 'run', 'watch'], folder), true)
   assert.equal(watches(['npx', 'jest', '--watch'], folder), true)
+  assert.equal(watches(['npx', 'vitest', 'watch'], folder), true)
   assert.equal(watches(['npm', 'run', 'once'], folder), false)
   assert.equal(watches(['npm', 'test'], folder), false)
 })

@@ -81,5 +81,5 @@ export function findScriptThatReplacesOptions(command: Command, cwd: string): st
 /** Whether the command is a test runner that waits for changes, and so never ends. */
 export function watches(command: Command, cwd: string): boolean {
   const { script = '' } = findScript(command, cwd) ?? {}
-  return /\s--watch(All)?(?!\S)/.test(`${command.join(' ')} ${script}`)
+  return /\s--watch(All)?(?!\S)|\bvitest (watch|dev)\b/.test(`${command.join(' ')} ${script}`)
 }

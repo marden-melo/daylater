@@ -156,16 +156,26 @@ function lastDayOf(year: number, month: number): number {
   return date.getUTCDate()
 }
 
+/** The real date, even if this command also runs under daylater. */
+export function realNow(): number {
+  const shifted = (globalThis as Record<symbol, unknown>)[Symbol.for('daylater')]
+  return Date.now() - (typeof shifted === 'function' ? (shifted() as number) : 0)
+}
+
 const pad = (value: number) => String(value).padStart(2, '0')
+
+/** For example `Sun 2027-02-28`. */
+export function formatDay(date: Date): string {
+  const weekday = new Intl.DateTimeFormat('en', { weekday: 'short' }).format(date)
+  return `${weekday} ${[date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')}`
+}
 
 /** For example `Sun 2027-02-28 23:59:00 GMT-3`. */
 export function formatDate(date: Date): string {
   const parts = new Intl.DateTimeFormat('en', {
-    weekday: 'short',
     timeZoneName: 'short',
   }).formatToParts(date)
   const part = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-  const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
   const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(':')
-  return `${part('weekday')} ${day} ${time} ${part('timeZoneName')}`
+  return `${formatDay(date)} ${time} ${part('timeZoneName')}`
 }

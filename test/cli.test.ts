@@ -97,6 +97,15 @@ describe('running a command', () => {
     assert.match(stderr, /no Node\.js process was started/)
   })
 
+  test('runs the scripts of package.json', async (t) => {
+    const folder = temporaryFolder(t)
+    writeFileSync(join(folder, 'package.json'), '{"scripts":{"year":"node year.js"}}')
+    writeFileSync(join(folder, 'year.js'), 'console.log(new Date().getFullYear())')
+    const args = ['2031-06-15', 'npm', 'run', '--silent', 'year']
+    const { stdout } = await daylater(args, { cwd: folder })
+    assert.equal(stdout, '2031\n')
+  })
+
   test('warns about a script that replaces NODE_OPTIONS', async (t) => {
     const folder = temporaryFolder(t)
     const scripts = { dev: 'NODE_OPTIONS=--no-warnings node -v' }

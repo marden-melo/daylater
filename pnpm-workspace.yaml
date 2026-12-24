@@ -1,0 +1,3 @@
+allowBuilds:
+  # Jest works without it.
+  '@parcel/watcher': false

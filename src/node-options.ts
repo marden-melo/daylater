@@ -83,3 +83,17 @@ export function watches(command: Command, cwd: string): boolean {
   const { script = '' } = findScript(command, cwd) ?? {}
   return /\s--watch(All)?(?!\S)|\bvitest (watch|dev)\b/.test(`${command.join(' ')} ${script}`)
 }
+
+/** Follows the scripts of package.json up to the command that they end with, as words. */
+export function lastCommand(command: Command, cwd: string): string[] {
+  let words: string[] = [...command]
+  // A script can call another one, or itself by mistake.
+  for (let depth = 0; depth < 5; depth++) {
+    const [program = '', ...args] = words
+    const script = findScript([program, ...args], cwd)?.script
+    if (script === undefined) break
+    const last = script.split(/[;|&\n]/).findLast((part) => part.trim()) ?? ''
+    words = last.trim().split(/\s+/)
+  }
+  return words.map((word) => word.replace(/^["']|["']$/g, ''))
+}

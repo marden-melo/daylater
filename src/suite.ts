@@ -1,7 +1,14 @@
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, sep } from 'node:path'
-import { hasWrongReporters, REPORTER_ENDINGS, withPreload, withReporter } from './node-options.ts'
+import { join, relative, resolve, sep } from 'node:path'
+import {
+  findScriptThatReplacesOptions,
+  hasWrongReporters,
+  lastCommand,
+  REPORTER_ENDINGS,
+  withPreload,
+  withReporter,
+} from './node-options.ts'
 import type { Report, TestResult } from './reporters/shared.ts'
 import { runCaptured } from './run.ts'
 import { realNow } from './when.ts'
@@ -83,7 +90,7 @@ async function runOnce(
       tests: reports.flatMap(({ tests }) => tests),
       runners: [...new Set(reports.map(({ runner }) => runner))].toSorted(),
       programs: reports.length > 0 ? [] : [...new Set(scripts.filter(runsTests))].toSorted(),
-      unproven: findUnproven(reports, scripts, lost, moved ? sawRealDate : () => false),
+      unproven: findUnproven(command, reports, scripts, lost, moved ? sawRealDate : () => false),
       servers: findServers(network),
       output,
     }
@@ -123,6 +130,7 @@ function readRecords(folder: string) {
 }
 
 function findUnproven(
+  command: Command,
   reports: Report[],
   scripts: string[],
   lost: boolean,
@@ -131,10 +139,13 @@ function findUnproven(
   if (reports.length === 0) {
     if (scripts.some((script) => OTHER_RUNNERS.test(packageOf(script) ?? ''))) return undefined
     if (lost) return 'a script of the project started Node.js without the new date'
-    if (scripts.some(runsTests)) return undefined
-    return scripts.length === 0
-      ? 'no Node.js process started with the new date'
-      : 'no test runner that daylater knows started with the new date'
+    if (scripts.length === 0) return 'no Node.js process started with the new date'
+    const isReplaced = findScriptThatReplacesOptions(command, process.cwd()) !== undefined
+    if (!isReplaced && scripts.some(isTheTests(command))) return undefined
+    const others = [...new Set(scripts.filter(runsTests))].map((file) => relative(here(), file))
+    // It can be a build that comes before the tests, or tests with a name of their own.
+    const saw = others.length === 0 ? '' : `. Only these files did: ${others.join(', ')}`
+    return `no test runner that daylater knows started with the new date${saw}`
   }
   const programs = new Set(scripts)
   const missed = new Set<string>()
@@ -160,7 +171,29 @@ function packageOf(script: string): string | undefined {
 function runsTests(script: string): boolean {
   const name = packageOf(script)
   if (name !== undefined) return OTHER_RUNNERS.test(name)
-  return script.startsWith(realPath(process.cwd()) + sep)
+  return script.startsWith(here() + sep)
+}
+
+const here = () => realPath(process.cwd())
+
+const TEST_FILE =
+  /(^|[\\/])(__tests__|tests?|specs?)([\\/]|\.[cm]?[jt]sx?$)|[._-](test|spec)s?\.\w+$/i
+
+/**
+ * Whether a program that ran is the tests, and not a build that comes before them: by its name, or
+ * because it is what the command ends with.
+ */
+function isTheTests(command: Command): (script: string) => boolean {
+  const named = lastCommand(command, process.cwd()).map((word) => realPath(resolve(word)))
+  return (script) => {
+    if (!runsTests(script)) return false
+    if (packageOf(script) !== undefined || TEST_FILE.test(relative(here(), script))) return true
+    // The extension can be left out, and so can the name of an index.
+    const starts = (file: string) => [`${file}.`, join(file, 'index.')]
+    return named.some(
+      (file) => script === file || starts(file).some((start) => script.startsWith(start)),
+    )
+  }
 }
 
 function realPath(file: string): string {

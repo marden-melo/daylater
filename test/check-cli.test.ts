@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -55,6 +55,36 @@ describe('daylater check', { concurrency: true }, () => {
     const { result, reason } = JSON.parse(stdout)
     assert.deepEqual([code, result], [2, 'could-not-test'])
     assert.match(reason, /The "test" script in package\.json replaces NODE_OPTIONS/)
+  })
+
+  test('does not take a build for the tests', { skip: windows }, async (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'daylater test '))
+    t.after(() => rmSync(cwd, { recursive: true }))
+    const write = (name: string, text: string) => writeFileSync(join(cwd, name), text)
+    write('build.mjs', '')
+    write('verify.mjs', '')
+    write('a.test.mjs', "import 'node:test'")
+    const run = async (scripts: Record<string, string>) => {
+      write('package.json', JSON.stringify({ scripts }))
+      const command = ['check', '--json', '--on', '+1y', 'npm', 'test']
+      const { code, stdout } = await daylater(command, { cwd })
+      return { code, reason: JSON.parse(stdout).reason as string | null }
+    }
+    const replaced = await run({
+      test: 'node build.mjs && NODE_OPTIONS=--no-warnings node --test',
+    })
+    assert.equal(replaced.code, 2)
+    assert.match(replaced.reason!, /Only these files did: build\.mjs\. The "test" script/)
+    // Any program that is not Node.js, as Bun would be.
+    const other = await run({ test: 'node build.mjs && true' })
+    assert.equal(other.code, 2)
+    assert.match(other.reason!, /no test runner .* Only these files did: build\.mjs$/)
+
+    const ok = { code: 0, reason: null }
+    assert.deepEqual(await run({ test: 'node build.mjs && node verify.mjs' }), ok)
+    const verify = 'node "./verify.mjs"'
+    assert.deepEqual(await run({ test: 'node build.mjs && npm run verify', verify }), ok)
+    assert.deepEqual(await run({ test: 'node a.test.mjs && true' }), ok)
   })
 
   /** Waits for a process that was just told to end. The timeout of the test is the limit. */

@@ -104,7 +104,7 @@ That is five or six runs of your suite, one after the other. After the first one
 - **Tests that also fail one hour from now.** They compare your date with something that keeps the real one, such as a database or a file, and would pass on the day.
 - **Errors that may come from a real server**, such as an expired token, when the test fails on every date.
 
-**It says "could not test", never "ok"**, when it can't show that the tests saw the date: a script replaced `NODE_OPTIONS`, the results came from a cache, or the tests ran in a browser.
+**It says "could not test", never "ok"**, when it can't show that the tests saw the date: a script replaced `NODE_OPTIONS`, the results came from a cache, or the tests ran in a browser. A file of yours, such as a build, does not count as a test unless it has the name of one (`a.test.js`, `test/run.js`) or is what the command ends with.
 
 | Exit code | Meaning                                                     |
 | --------- | ----------------------------------------------------------- |

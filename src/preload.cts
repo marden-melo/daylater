@@ -128,9 +128,18 @@
     const shifted = new WeakSet<object>()
     install(now, offset, shifted)
     shiftVmContexts(now, offset, shifted)
-    if (DAYLATER_SESSION) reportStart(DAYLATER_SESSION)
+    const load = process.getBuiltinModule('node:module').createRequire(__filename)
+    if (DAYLATER_SESSION) {
+      reportStart(DAYLATER_SESSION)
+      try {
+        const file = __filename.replace(/preload\.c([jt]s)$/, 'escapes.$1')
+        const { watchEscapes } = load(file) as typeof import('./escapes.ts')
+        watchEscapes(`${DAYLATER_SESSION}.escapes`, 'DAYLATER_OFFSET')
+      } catch {
+        // Only the warnings about programs that keep the real date depend on this.
+      }
+    }
     if (process.env.DAYLATER_CHECK) {
-      const load = process.getBuiltinModule('node:module').createRequire(__filename)
       load(__filename.replace(/preload(\.c[jt]s)$/, 'evidence$1'))
     }
   }

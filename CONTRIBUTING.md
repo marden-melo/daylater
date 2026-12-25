@@ -30,6 +30,7 @@ node src/cli.ts +31d node -p "new Date()"
 | `src/when.ts`         | Reads what the person typed, such as `+1mo`                 |
 | `src/node-options.ts` | Adds the preload to `NODE_OPTIONS`                          |
 | `src/session.ts`      | The file that `daylater jump` changes and the app reads     |
+| `src/escapes.ts`      | Finds the processes that start without the preload          |
 | `src/run.ts`          | Runs the command and passes signals and the exit code along |
 | `src/cli.ts`          | The command line                                            |
 | `src/check-cli.ts`    | Prints what `daylater check` found                          |
@@ -45,7 +46,7 @@ It runs in every process of someone else's app, before their code.
 
 - It must not throw, print, open a port or keep a process alive.
 - It is CommonJS because `--require` finishes before the app starts, in workers too.
-- `src/evidence.cts` follows the same rules, but only `daylater check` loads it.
+- `src/evidence.cts` and `src/escapes.ts` follow the same rules. Only `daylater check` loads the first one.
 - The `install` function also runs as text inside `node:vm` contexts. It can't use anything from outside it.
 
 ## Pull requests

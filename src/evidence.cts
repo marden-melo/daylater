@@ -81,32 +81,11 @@
   }
 
   /** A script of the project can start the tests with an environment that leaves us out. */
-  function recordLostProcesses(): void {
-    const childProcess = process.getBuiltinModule('node:child_process')
-    const isNode = (program: string) =>
-      /^(node|npm|npx|pnpm|yarn)(\.exe|\.cmd)?$/.test(path.basename(program))
-    const lost = () => attempt(() => fs.writeFileSync(path.join(folder, `lost-${process.pid}`), ''))
-
-    const { prototype } = childProcess.ChildProcess as unknown as {
-      prototype: { spawn(options: { file: string; envPairs?: string[] }): unknown }
-    }
-    const { spawn } = prototype
-    prototype.spawn = function (options) {
-      const hasEvidence = options.envPairs?.some((pair) => pair.startsWith('DAYLATER_CHECK='))
-      if (!hasEvidence && isNode(options.file)) lost()
-      return spawn.call(this, options)
-    }
-    for (const name of ['spawnSync', 'execFileSync'] as const) {
-      const original = childProcess[name] as (...args: unknown[]) => unknown
-      const wrapped = (...args: unknown[]) => {
-        const options = args.slice(1).find((arg) => !Array.isArray(arg)) as
-          { env?: NodeJS.ProcessEnv } | undefined
-        if (options?.env && !options.env.DAYLATER_CHECK && isNode(String(args[0]))) lost()
-        return original(...args)
-      }
-      Object.assign(childProcess, { [name]: wrapped })
-    }
-    process.getBuiltinModule('node:module').syncBuiltinESMExports()
+  function recordEscapes(): void {
+    const load = process.getBuiltinModule('node:module').createRequire(__filename)
+    const file = __filename.replace(/evidence\.c([jt]s)$/, 'escapes.$1')
+    const { watchEscapes } = load(file) as typeof import('./escapes.ts')
+    watchEscapes(folder, 'DAYLATER_CHECK')
   }
 
   if (process.getBuiltinModule('node:worker_threads').isMainThread) {
@@ -114,8 +93,7 @@
       const script = mainScript()
       fs.writeFileSync(path.join(folder, `process-${process.pid}.json`), JSON.stringify({ script }))
       addReporter(script)
-      if (!/[\\/]node_modules[\\/]/.test(script) && !process.env.DAYLATER_IN_RUNNER)
-        recordLostProcesses()
+      if (!/[\\/]node_modules[\\/]/.test(script) && !process.env.DAYLATER_IN_RUNNER) recordEscapes()
     })
   }
   attempt(recordConnections)

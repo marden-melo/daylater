@@ -20,7 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        node: [22, 24, 26]
+        # 22.18 is the oldest one we support.
+        node: ['22.18', 22, 24, 26]
         include:
           - os: macos-15-intel
             node: 24
@@ -38,5 +39,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
       - run: pnpm run build
-      - name: Run the built version
-        run: node dist/cli.js 2028-02-29 node -e "if (new Date().getFullYear() !== 2028) process.exit(1)"
+      - name: Install and run the package
+        shell: bash
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          npm init -y > /dev/null
+          npm install ../daylater-*.tgz
+          npx daylater --version
+          npx daylater 2028-02-29 node -e "if (new Date().getFullYear() !== 2028) process.exit(1)"
+          echo "require('node:test')('works', () => {})" > a.test.cjs
+          npx daylater check --on +1y node --test

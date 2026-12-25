@@ -104,7 +104,7 @@ São cinco ou seis execuções dos seus testes, uma depois da outra. Depois da p
 - **Testes que também falham daqui a uma hora.** Eles comparam a sua data com algo que continua na real, como um banco ou um arquivo, e passariam no dia.
 - **Erros que podem vir de um servidor real**, como um token vencido, quando o teste falha em todas as datas.
 
-**Ele diz "could not test", nunca "ok"**, quando não consegue mostrar que os testes viram a data: um script substituiu o `NODE_OPTIONS`, os resultados vieram de um cache ou os testes rodaram num navegador.
+**Ele diz "could not test", nunca "ok"**, quando não consegue mostrar que os testes viram a data: um script substituiu o `NODE_OPTIONS`, os resultados vieram de um cache ou os testes rodaram num navegador. Um arquivo seu, como um build, só conta como teste se tiver nome de teste (`a.test.js`, `test/run.js`) ou se for a última coisa que o comando roda.
 
 | Código de saída | Significado                                              |
 | --------------- | -------------------------------------------------------- |

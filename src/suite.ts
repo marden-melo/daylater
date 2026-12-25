@@ -1,6 +1,8 @@
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
+import { readEscapes } from './escapes.ts'
+import type { Escape } from './escapes.ts'
 import {
   findScriptThatReplacesOptions,
   hasWrongReporters,
@@ -108,15 +110,11 @@ function readRecords(folder: string) {
   const reports: Report[] = []
   const scripts: string[] = []
   let network: string[] = []
-  let lost = false
   for (const name of readdirSync(folder)) {
+    if (name.endsWith('.escapes')) continue
     const text = readFileSync(join(folder, name), 'utf8')
     if (name === 'network') {
       network = text.split('\n')
-      continue
-    }
-    if (name.startsWith('lost-')) {
-      lost = true
       continue
     }
     try {
@@ -126,19 +124,22 @@ function readRecords(folder: string) {
       // The process was stopped while it wrote this.
     }
   }
-  return { reports, scripts, network, lost }
+  return { reports, scripts, network, lost: readEscapes(folder) }
 }
 
 function findUnproven(
   command: Command,
   reports: Report[],
   scripts: string[],
-  lost: boolean,
+  lost: Escape[],
   sawRealDate: (test: TestResult) => boolean,
 ): string | undefined {
   if (reports.length === 0) {
     if (scripts.some((script) => OTHER_RUNNERS.test(packageOf(script) ?? ''))) return undefined
-    if (lost) return 'a script of the project started Node.js without the new date'
+    if (lost.length > 0) {
+      const names = lost.map(({ name }) => name).join(', ')
+      return `a script of the project started Node.js without the new date: ${names}`
+    }
     if (scripts.length === 0) return 'no Node.js process started with the new date'
     const isReplaced = findScriptThatReplacesOptions(command, process.cwd()) !== undefined
     if (!isReplaced && scripts.some(isTheTests(command))) return undefined

@@ -2,15 +2,24 @@
 import { existsSync } from 'node:fs'
 import { constants } from 'node:os'
 import { check } from './check-cli.ts'
+import { readEscapes } from './escapes.ts'
 import { findScriptThatReplacesOptions, watches, withPreload } from './node-options.ts'
 import { CommandNotFound, run, Stopped } from './run.ts'
-import { listSessions, removeSession, startedFile, writeSession } from './session.ts'
+import {
+  escapesFolder,
+  listSessions,
+  makeEscapesFolder,
+  removeSession,
+  startedFile,
+  writeSession,
+} from './session.ts'
 import type { Session } from './session.ts'
 import { version } from './version.ts'
 import { formatDate, parseWhen, realNow, UsageError } from './when.ts'
 import type { When } from './when.ts'
 
 const NO_NODE_WARNING_AFTER_MS = 5000
+const LOOK_FOR_ESCAPES_EVERY_MS = 1000
 
 const HELP = `
   Runs a Node.js app as if it were another date. Your computer's clock does not change.
@@ -146,6 +155,7 @@ async function start(args: string[]): Promise<number> {
   let file: string | undefined
   try {
     file = writeSession({ pid: process.pid, command: command.join(' '), cwd, offset })
+    makeEscapesFolder(file)
     env.DAYLATER_SESSION = file
   } catch (error) {
     say(`daylater jump will not work for this app: ${(error as Error).message}.`)
@@ -154,11 +164,24 @@ async function start(args: string[]): Promise<number> {
   const warnIfNotNode = (message: string) => {
     if (file && !existsSync(startedFile(file))) say(message)
   }
+  // The warning above already told about this one.
+  const told = new Set([`(npm script ${script})`])
+  const warnAboutEscapes = () => {
+    // The system can clean the temporary folder while a long command runs.
+    if (!file || !existsSync(escapesFolder(file))) return
+    for (const { name, reason } of readEscapes(escapesFolder(file))) {
+      if (told.has(name)) continue
+      told.add(name)
+      say(`${name} keeps the real date: ${reason}.`)
+    }
+  }
+  const looking = setInterval(warnAboutEscapes, LOOK_FOR_ESCAPES_EVERY_MS)
   const timer = setTimeout(() => {
     warnIfNotNode('no Node.js process has started yet. Other programs keep the real date.')
   }, NO_NODE_WARNING_AFTER_MS)
   try {
     const { code, signal } = await run(command, env)
+    warnAboutEscapes()
     warnIfNotNode('no Node.js process was started, so nothing saw this date.')
     if (signal) {
       if (file) removeSession(file)
@@ -169,6 +192,7 @@ async function start(args: string[]): Promise<number> {
     return code ?? 1
   } finally {
     clearTimeout(timer)
+    clearInterval(looking)
     if (file) removeSession(file)
   }
 }

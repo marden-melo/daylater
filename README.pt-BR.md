@@ -155,10 +155,10 @@ O que o app salva fica salvo com a data que ele viu. Use um banco que você poss
 
 ## Se a data não mudou
 
-O daylater carrega um pequeno arquivo em cada processo Node.js por meio de `NODE_OPTIONS` e mantém as opções que você já usa. Um processo fica de fora quando:
+O daylater carrega um pequeno arquivo em cada processo Node.js por meio de `NODE_OPTIONS` e mantém as opções que você já usa. Um processo fica de fora nestes casos, e o daylater avisa dos dois primeiros quando é um programa Node.js que o inicia:
 
-- **Um script substitui o `NODE_OPTIONS`.** Escreva `NODE_OPTIONS="$NODE_OPTIONS --inspect"` no lugar de `NODE_OPTIONS=--inspect`. O daylater avisa quando vê isso no script que você roda.
-- **Ele foi iniciado com um ambiente vazio**, como em `spawn(command, { env: {} })`. O mesmo vale para um `Worker` com `env` próprio.
+- **Um script substitui o `NODE_OPTIONS`.** Escreva `NODE_OPTIONS="$NODE_OPTIONS --inspect"` no lugar de `NODE_OPTIONS=--inspect`. O mesmo vale para um script que o seu roda, e para o `cross-env`.
+- **Ele foi iniciado com um ambiente vazio**, como em `spawn(command, { env: {} })`. O mesmo vale para um `Worker` com `env` próprio. Passe `{ env: { ...process.env, MEU: '1' } }` no lugar.
 - **Ele já estava rodando**, como um daemon ou um contêiner.
 - **O código roda dentro de `vm.runInNewContext`.** Com `vm.createContext`, que o Jest usa, funciona.
 

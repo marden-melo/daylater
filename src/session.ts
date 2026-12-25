@@ -47,11 +47,22 @@ export function writeSession(session: Session): string {
 }
 
 export function removeSession(file: string): void {
-  for (const path of [file, startedFile(file)]) rmSync(path, { force: true })
+  for (const path of [file, startedFile(file), escapesFolder(file)]) {
+    rmSync(path, { recursive: true, force: true })
+  }
 }
 
 /** The preload creates it when the first Node.js process starts. */
 export const startedFile = (file: string) => `${file}.started`
+
+/** Where the processes of the app write which ones started without the preload. */
+export const escapesFolder = (file: string) => `${file}.escapes`
+
+/** Makes that folder, without what an older command with the same id left there. */
+export function makeEscapesFolder(file: string): void {
+  rmSync(escapesFolder(file), { recursive: true, force: true })
+  mkdirSync(escapesFolder(file), { mode: 0o700 })
+}
 
 /** The apps that are running now. Forgets the ones that ended without cleaning up. */
 export function listSessions(): Session[] {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -112,6 +112,56 @@ describe('running a command', () => {
     writeFileSync(join(folder, 'package.json'), JSON.stringify({ scripts }))
     const { stderr } = await daylater(['+1d', 'npm', 'run', 'dev'], { cwd: folder })
     assert.match(stderr, /the "dev" script in package\.json replaces NODE_OPTIONS/)
+  })
+
+  test('goes on when the temporary folder is cleaned', async (t) => {
+    const folder = temporaryFolder(t)
+    const code = `const { rmSync } = require('node:fs')
+      rmSync(process.env.DAYLATER_SESSION + '.escapes', { recursive: true })
+      setTimeout(() => console.log('done'), 1500)`
+    const result = await daylater(['+1d', 'node', '-e', code], isolated(folder))
+    assert.deepEqual([result.code, result.stdout], [0, 'done\n'], result.stderr)
+  })
+
+  test('warns about the programs that keep the real date', { skip: windows }, async (t) => {
+    const folder = temporaryFolder(t)
+    const options = isolated(folder)
+    const scripts = {
+      dev: 'npm run inner',
+      inner: 'NODE_OPTIONS=--no-warnings node year.js',
+      ok: 'node year.js',
+    }
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ scripts }))
+    writeFileSync(join(folder, 'year.js'), '')
+    const nested = await daylater(['+1d', 'npm', 'run', 'dev'], options)
+    assert.match(
+      nested.stderr,
+      /\(npm script inner\) keeps the real date: it replaces NODE_OPTIONS\./,
+    )
+    const ok = await daylater(['+1d', 'npm', 'run', 'ok'], options)
+    assert.doesNotMatch(ok.stderr, /keeps the real date/)
+
+    // It does not wait for the end of the app to tell.
+    const code = `const { spawnSync } = require('node:child_process')
+      new (require('node:worker_threads').Worker)('', { eval: true, env: {} })
+      for (let i = 0; i < 2; i++) spawnSync(process.execPath, ['year.js'], { env: {} })
+      setInterval(() => {}, 1000)`
+    const child = startDaylater(['+1d', 'node', '-e', code], options)
+    let output = ''
+    await new Promise<void>((resolve) => {
+      child.stderr!.on('data', (data) => {
+        output += data
+        if (/child process year\.js/.test(output) && /worker thread/.test(output)) resolve()
+      })
+    })
+    child.kill()
+    await once(child, 'close')
+    assert.equal(output.match(/keeps the real date/g)?.length, 2, output)
+    const left = readdirSync(folder, { recursive: true }).map(String)
+    assert.deepEqual(
+      left.filter((name) => /escapes|started|\d\.json/.test(name)),
+      [],
+    )
   })
 })
 

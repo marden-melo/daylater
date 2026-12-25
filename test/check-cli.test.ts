@@ -87,6 +87,26 @@ describe('daylater check', { concurrency: true }, () => {
     assert.deepEqual(await run({ test: 'node a.test.mjs && true' }), ok)
   })
 
+  test('sees the tests that a script starts without the date', { skip: windows }, async (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'daylater test '))
+    t.after(() => rmSync(cwd, { recursive: true }))
+    writeFileSync(join(cwd, 'suite.test.mjs'), '')
+    const run = async (code: string) => {
+      writeFileSync(join(cwd, 'run.mjs'), `import { execSync } from 'node:child_process'\n${code}`)
+      const command = ['check', '--json', '--on', '+1y', 'node', 'run.mjs']
+      const { code: exit, stdout } = await daylater(command, { cwd })
+      return [exit, JSON.parse(stdout).reason]
+    }
+    assert.deepEqual(
+      await run(`execSync('node suite.test.mjs', { env: { PATH: process.env.PATH } })`),
+      [
+        2,
+        'a script of the project started Node.js without the new date: (child process suite.test.mjs)',
+      ],
+    )
+    assert.deepEqual(await run(`execSync('node suite.test.mjs && node -v')`), [0, null])
+  })
+
   /** Waits for a process that was just told to end. The timeout of the test is the limit. */
   const hasEnded = async (file: string) => {
     const pid = Number(readFileSync(file, 'utf8'))

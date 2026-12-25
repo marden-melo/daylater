@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `daylater check` no longer says "ok" when the only thing that saw the date was a build that runs before the tests, or when the script replaces `NODE_OPTIONS` and no test runner reported.
+
 ## 0.2.0
 
 - Find the tests that will fail on a future date: `daylater check npm test`. It runs the suite on dates that break date code, confirms each failure and finds the first day it happens.

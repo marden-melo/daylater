@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - `daylater check` no longer says "ok" when the only thing that saw the date was a build that runs before the tests, or when the script replaces `NODE_OPTIONS` and no test runner reported.
 - Warn about each Node.js process and worker thread that keeps the real date, because the app gave it an `env` of its own or because a script replaced `NODE_OPTIONS`, even if another script runs it. `daylater check` also sees the ones that a script of the project starts through a shell, and names them.

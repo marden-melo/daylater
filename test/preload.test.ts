@@ -18,6 +18,18 @@ test('every way of asking for the date gives the new one, everywhere', async () 
   }
 })
 
+test('performance.timeOrigin goes with the date', async () => {
+  const code = `const { performance: imported } = require('node:perf_hooks')
+    const origins = [performance.timeOrigin, imported.timeOrigin, performance.toJSON().timeOrigin]
+    const { get } = Object.getOwnPropertyDescriptor(Performance.prototype, 'timeOrigin')
+    const isNear = (origin) => Math.abs(origin + performance.now() - Date.now()) < 1000
+    console.log(JSON.stringify([origins.every(isNear), get.name, new Date().getFullYear()]))`
+  assert.equal(await evaluate('2031-06-15', code), '[true,"get timeOrigin",2031]')
+  const inWorker = `const { Worker } = require('node:worker_threads')
+    new Worker(${JSON.stringify(code)}, { eval: true })`
+  assert.equal(await evaluate('2031-06-15', inWorker), '[true,"get timeOrigin",2031]')
+})
+
 test('dates that are given explicitly do not move', async () => {
   const output = await evaluate(
     '+10y',

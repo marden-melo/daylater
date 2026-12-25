@@ -108,6 +108,16 @@
     process.getBuiltinModule('node:module').syncBuiltinESMExports()
   }
 
+  /** Added to `performance.now()`, it gives the date, so it has to move with the date. */
+  const shiftTimeOrigin = (offset: () => number): void => {
+    const prototype = Object.getPrototypeOf(performance) as typeof performance
+    const property = Object.getOwnPropertyDescriptor(prototype, 'timeOrigin')!
+    const get = new Proxy(property.get!, {
+      apply: (target, self) => (Reflect.apply(target, self, []) as number) + offset(),
+    })
+    Object.defineProperty(prototype, 'timeOrigin', { ...property, get })
+  }
+
   /** Lets the daylater command know that some process has the new date. */
   const reportStart = (file: string): void => {
     if (!process.getBuiltinModule('node:worker_threads').isMainThread) return
@@ -128,6 +138,7 @@
     const shifted = new WeakSet<object>()
     install(now, offset, shifted)
     shiftVmContexts(now, offset, shifted)
+    shiftTimeOrigin(offset)
     const load = process.getBuiltinModule('node:module').createRequire(__filename)
     if (DAYLATER_SESSION) {
       reportStart(DAYLATER_SESSION)

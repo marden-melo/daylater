@@ -149,7 +149,7 @@ Only the JavaScript that runs in Node.js sees the new date. The rest of the worl
 - **Other services and programs that are not Node.js.** Requests signed with a date, such as the ones to AWS, and webhooks that check a timestamp can be refused, because your app's date is far from theirs.
 - **HTTPS certificates.** Node.js checks them with the real date, so your requests keep working, and you can't use daylater to test one that expires.
 - **The `Date` header** that Node.js adds to HTTP responses, and the dates of files.
-- **Durations.** `performance.now()`, `process.hrtime()` and timers don't change.
+- **Durations.** `performance.now()`, `process.hrtime()` and timers don't change. `performance.timeOrigin` moves with the date.
 
 What your app saves stays saved with the date it saw. Use a database you can throw away.
 

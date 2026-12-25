@@ -149,7 +149,7 @@ Só o JavaScript que roda no Node.js vê a data nova. O resto do mundo não:
 - **Outros serviços e programas que não são Node.js.** Requisições assinadas com data, como as da AWS, e webhooks que conferem o horário podem ser recusados, porque a data do app está longe da deles.
 - **Certificados HTTPS.** O Node.js confere com a data real. As suas requisições continuam funcionando, e não dá para usar o daylater para testar um certificado vencido.
 - **O cabeçalho `Date`** que o Node.js põe nas respostas HTTP, e as datas dos arquivos.
-- **Durações.** `performance.now()`, `process.hrtime()` e os timers não mudam.
+- **Durações.** `performance.now()`, `process.hrtime()` e os timers não mudam. O `performance.timeOrigin` acompanha a data.
 
 O que o app salva fica salvo com a data que ele viu. Use um banco que você possa jogar fora.
 

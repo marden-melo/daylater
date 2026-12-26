@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- `daylater check` no longer says that a test fails "only on" a date. It had not tried the days around it, and they can fail too, as around a clock change.
+
 ## 0.3.0
 
 - `daylater check` no longer says "ok" when the only thing that saw the date was a build that runs before the tests, or when the script replaces `NODE_OPTIONS` and no test runner reported.

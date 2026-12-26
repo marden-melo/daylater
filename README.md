@@ -77,7 +77,7 @@ npx daylater check npm test
 2 tests will start failing:
 
   test/coupon.test.js > renews next month
-    only on Sun 2027-01-31
+    on Sun 2027-01-31, but not on every later date that was tried
     renewed in the wrong month
     2 !== 1
 
@@ -98,7 +98,7 @@ It runs the suite on the real date and then once for each of these:
 
 That is five or six runs of your suite, one after the other. After the first one it says how long the others will take. A failure adds about five to eight runs, to be sure of it. To choose the dates yourself: `npx daylater check --on +30d,+1y npm test`
 
-**Before it blames the date**, a failure has to happen twice on that date and not on the real one. A failure on a single date has to happen four times. Then it looks for the first day, for up to five minutes. These are listed apart:
+**Before it blames the date**, a failure has to happen twice on that date and not on the real one. A failure on a single date has to happen four times. Then, if the test also fails on all the later dates, it looks for the first day, for up to five minutes. If not, the days around that date may fail too: try them with `--on`. These are listed apart:
 
 - **Tests that fail at random.**
 - **Tests that also fail one hour from now.** They compare your date with something that keeps the real one, such as a database or a file, and would pass on the day.

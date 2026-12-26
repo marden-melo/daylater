@@ -178,7 +178,7 @@ function describeFailure(failure: Failure): string[] {
   const { cause, dates, lasting, passedOn, error, file } = failure
   const when = lasting
     ? `from ${formatDay(dates[0]!)} (it still passes on ${formatDay(passedOn)})`
-    : `only on ${dates.map(formatDay).join(', ')}`
+    : `on ${dates.map(formatDay).join(', ')}, but not on every later date that was tried`
   const text = file === '' ? tail(error) : firstLines(error)
   return [
     `  ${describeTest(failure)}`,

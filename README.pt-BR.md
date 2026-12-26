@@ -77,7 +77,7 @@ npx daylater check npm test
 2 tests will start failing:
 
   test/coupon.test.js > renews next month
-    only on Sun 2027-01-31
+    on Sun 2027-01-31, but not on every later date that was tried
     renewed in the wrong month
     2 !== 1
 
@@ -98,7 +98,7 @@ Ele roda os testes na data real e depois uma vez para cada uma destas:
 
 São cinco ou seis execuções dos seus testes, uma depois da outra. Depois da primeira, ele diz quanto tempo as outras vão levar. Uma falha acrescenta de cinco a oito execuções, para ter certeza dela. Para escolher as datas: `npx daylater check --on +30d,+1y npm test`
 
-**Antes de culpar a data**, a falha precisa acontecer duas vezes naquela data e não acontecer na real. Se ela aparecer numa data só, precisa acontecer quatro vezes. Depois ele procura o primeiro dia, por até cinco minutos. Estes casos aparecem separados:
+**Antes de culpar a data**, a falha precisa acontecer duas vezes naquela data e não acontecer na real. Se ela aparecer numa data só, precisa acontecer quatro vezes. Depois, se o teste também falhar em todas as datas seguintes, ele procura o primeiro dia, por até cinco minutos. Se não, os dias em volta daquela data também podem falhar: teste-os com `--on`. Estes casos aparecem separados:
 
 - **Testes que falham ao acaso.**
 - **Testes que também falham daqui a uma hora.** Eles comparam a sua data com algo que continua na real, como um banco ou um arquivo, e passariam no dia.

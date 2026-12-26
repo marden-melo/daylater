@@ -1,6 +1,6 @@
 {
   "name": "daylater",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Run any Node.js app as if it were another date, without touching its code or your computer's clock.",
   "keywords": [
     "date",

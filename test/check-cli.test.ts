@@ -164,6 +164,16 @@ describe('daylater check', { concurrency: true }, () => {
     assert.match(stdout, /npx daylater 2100-03-02T00:00 node --test/)
   })
 
+  test('does not say that the days it did not try pass', async (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'daylater test '))
+    t.after(() => rmSync(cwd, { recursive: true }))
+    const code = "require('node:test')('monday', () => { if (new Date().getDay() === 1) throw 1 })"
+    writeFileSync(join(cwd, 'a.test.cjs'), code)
+    const dates = ['--on', '2100-03-01,2100-03-02']
+    const { stdout } = await daylater(['check', ...dates, 'node', '--test'], { cwd })
+    assert.match(stdout, /\n {4}on Mon 2100-03-01, but not on every later date that was tried\n/)
+  })
+
   test('knows when only the workers kept the real date', async () => {
     const { code, stdout } = await check('lost-workers', '--on', '+1y', ...commands.vitest)
     const { result, reason, dates } = JSON.parse(stdout)

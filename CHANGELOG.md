@@ -5,6 +5,7 @@
 - `daylater check` no longer says "ok" when only a part of the suite had the new date, as when one of two scripts replaces `NODE_OPTIONS`, even if `npm run` calls it from another script. It names the script, and still tests the rest.
 - `daylater check` no longer says "ok" when every test was skipped on a date.
 - A `Date` that the app gives to `vm.createContext`, such as a fake one, is no longer changed.
+- A process that loads a file of the app called `preload.cjs`, and not the one of daylater, is no longer taken for one that has the new date.
 
 ## 0.3.1
 

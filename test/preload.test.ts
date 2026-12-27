@@ -97,6 +97,18 @@ test('Date still looks like the original one', async () => {
   })
 })
 
+test('a Date that the app gives to a vm context stays as it is', async () => {
+  const output = await evaluate(
+    '+10y',
+    `const vm = require('node:vm')
+    class FakeDate extends Date { static now() { return 0 } }
+    const context = vm.createContext({ Date: FakeDate })
+    const ask = 'Date.now() + " " + new Intl.DateTimeFormat("en", { year: "numeric" }).format()'
+    console.log(FakeDate.now(), FakeDate.prototype.constructor === FakeDate, vm.runInContext(ask, context))`,
+  )
+  assert.equal(output, `0 true 0 ${new Date().getFullYear() + 10}`)
+})
+
 test('time keeps flowing, and timers and performance.now are real', async () => {
   const output = await evaluate(
     '+100d',

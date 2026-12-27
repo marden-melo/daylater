@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - `daylater check` no longer says "ok" when only a part of the suite had the new date, as when one of two scripts replaces `NODE_OPTIONS`, even if `npm run` calls it from another script. It names the script, and still tests the rest.
 - `daylater check` no longer says "ok" when every test was skipped on a date.

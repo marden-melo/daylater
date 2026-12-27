@@ -93,11 +93,15 @@
   }
 
   const shiftVmContexts = (...clock: Parameters<typeof install>): void => {
+    const [, , shifted] = clock
     const vm = process.getBuiltinModule('node:vm')
     const { createContext, runInContext } = vm
     vm.createContext = ((...args: Parameters<typeof createContext>) => {
       const context = createContext(...args)
       try {
+        // One that the app brings is its own, such as the fake one of a test.
+        const { Date: given } = (args[0] ?? {}) as { Date?: unknown }
+        if (typeof given === 'function') shifted.add(given)
         const installInside = runInContext(`(${String(install)})`, context) as typeof install
         installInside(...clock)
       } catch {

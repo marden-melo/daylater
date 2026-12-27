@@ -107,6 +107,46 @@ describe('daylater check', { concurrency: true }, () => {
     assert.deepEqual(await run(`execSync('node suite.test.mjs && node -v')`), [0, null])
   })
 
+  test('never says ok when only a part of the suite had the date', { skip: windows }, async (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'daylater test '))
+    t.after(() => rmSync(cwd, { recursive: true }))
+    const write = (name: string, text: string) => writeFileSync(join(cwd, name), text)
+    write('a.test.mjs', "import { test } from 'node:test'\ntest('fine', () => {})")
+    const expires = "if (Date.now() > Date.parse('2090-01-01')) throw new Error('expired')"
+    write('b.test.mjs', `import { test } from 'node:test'\ntest('coupon', () => { ${expires} })`)
+    write(
+      'run.mjs',
+      `import { execSync } from 'node:child_process'
+      execSync('node --test a.test.mjs')
+      execSync('node --test b.test.mjs', { env: { PATH: process.env.PATH } })`,
+    )
+    const scripts = {
+      both: 'node --test a.test.mjs && NODE_OPTIONS=--no-warnings node --test b.test.mjs',
+      nested: 'npm run unit && npm run int',
+      unit: 'node --test a.test.mjs',
+      int: 'NODE_OPTIONS=--no-warnings node --test b.test.mjs',
+      other: 'node --test b.test.mjs && NODE_OPTIONS=--no-warnings node --test a.test.mjs',
+    }
+    write('package.json', JSON.stringify({ scripts }))
+    const run = async (...command: string[]) => {
+      const args = ['check', '--json', '--on', '2100-03-01', ...command]
+      const { code, stdout } = await daylater(args, { cwd })
+      return { code, ...(JSON.parse(stdout) as { result: string; reason: string | null }) }
+    }
+    const lost = 'a script of the project started Node.js without the new date: '
+    const both = await run('npm', 'run', 'both')
+    assert.deepEqual([both.code, both.result], [2, 'could-not-test'])
+    assert.ok(both.reason!.startsWith(`${lost}(npm script both). The "both" script`), both.reason!)
+    const nested = await run('npm', 'run', 'nested')
+    assert.deepEqual([nested.code, nested.reason], [2, `${lost}(npm script int)`])
+    const script = await run('node', 'run.mjs')
+    assert.deepEqual([script.code, script.reason], [2, `${lost}(child process b.test.mjs)`])
+    // What had the date is still tested.
+    const other = await run('npm', 'run', 'other')
+    assert.deepEqual([other.code, other.result], [1, 'will-fail'])
+    assert.ok(other.reason!.startsWith(lost), other.reason!)
+  })
+
   /** Waits for a process that was just told to end. The timeout of the test is the limit. */
   const hasEnded = async (file: string) => {
     const pid = Number(readFileSync(file, 'utf8'))

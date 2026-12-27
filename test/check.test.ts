@@ -205,6 +205,31 @@ describe('examine', () => {
     assert.match((await run(runOn)).untested!, /vitest did not run again/)
   })
 
+  test('a date on which every test was skipped is not a pass', async () => {
+    const skipped: TestResult[] = [{ file: 'a.test.js', name: 'fine', status: 'skipped' }]
+    const { runs, runOn } = runner({ fine: () => false }, (date) =>
+      day(date) === '2027-01-31' ? { tests: skipped } : {},
+    )
+    const { untested, dates } = await run(runOn)
+    assert.equal(untested, 'no test ran on Sun 2027-01-31')
+    // The other dates still count.
+    assert.deepEqual(
+      dates.map(({ result }) => result),
+      ['passed', 'not tested', 'passed', 'passed'],
+    )
+    assert.equal(runs.length, 5)
+  })
+
+  test('a suite that had the date only in part is not a pass, and is still tested', async () => {
+    const part = () => ({ incomplete: 'a script lost the date' })
+    const fine = await run(runner({ fine: () => false }, part).runOn)
+    assert.deepEqual([fine.untested, fine.dates.length], ['a script lost the date', 4])
+    const broken = await run(runner({ breaks: after('2028-01-01') }, part).runOn)
+    assert.deepEqual([broken.untested, broken.failures.length], ['a script lost the date', 1])
+    const today = await run(runner({ breaks: () => true }, part).runOn)
+    assert.equal(today.untested, undefined)
+  })
+
   test('a suite without tests is not a pass', async () => {
     const { untested, dates } = await run(runner({}).runOn)
     assert.deepEqual([untested, dates], ['no test ran', []])

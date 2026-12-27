@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `daylater check` no longer says "ok" when only a part of the suite had the new date, as when one of two scripts replaces `NODE_OPTIONS`, even if `npm run` calls it from another script. It names the script, and still tests the rest.
+- `daylater check` no longer says "ok" when every test was skipped on a date.
+- A `Date` that the app gives to `vm.createContext`, such as a fake one, is no longer changed.
+
 ## 0.3.1
 
 - `daylater check` no longer says that a test fails "only on" a date. It had not tried the days around it, and they can fail too, as around a clock change.

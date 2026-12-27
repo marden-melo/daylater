@@ -29,6 +29,9 @@
     }
   }
 
+  const isPackageManager = (script: string) =>
+    /[\\/](npm|pnpm|yarn|corepack)[\\/](bin|lib|dist)[\\/]|[\\/]yarn[^\\/]*\.c?js$/.test(script)
+
   /** Adds our reporter to Vitest or Jest, next to the ones that the command line already has. */
   function addReporter(script: string): void {
     const runner = /[\\/]vitest[\\/](vitest|dist[\\/]cli)\.m?js$/.test(script)
@@ -51,12 +54,7 @@
 
   function recordConnections(): void {
     // They look for updates of their own.
-    if (
-      /[\\/](npm|pnpm|yarn|corepack)[\\/](bin|lib|dist)[\\/]|[\\/]yarn[^\\/]*\.c?js$/.test(
-        mainScript(),
-      )
-    )
-      return
+    if (isPackageManager(mainScript())) return
     const seen = new Set<string>()
     const record = (line: string) => {
       if (seen.has(line)) return
@@ -93,7 +91,8 @@
       const script = mainScript()
       fs.writeFileSync(path.join(folder, `process-${process.pid}.json`), JSON.stringify({ script }))
       addReporter(script)
-      if (!/[\\/]node_modules[\\/]/.test(script) && !process.env.DAYLATER_IN_RUNNER) recordEscapes()
+      const isTool = /[\\/]node_modules[\\/]/.test(script) && !isPackageManager(script)
+      if (!isTool && !process.env.DAYLATER_IN_RUNNER) recordEscapes()
     })
   }
   attempt(recordConnections)

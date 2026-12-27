@@ -2,6 +2,7 @@ import { daysAfter } from './check-dates.ts'
 import type { CheckDate } from './check-dates.ts'
 import type { Run } from './suite.ts'
 import type { TestResult } from './reporters/shared.ts'
+import { formatDay } from './when.ts'
 
 /** Runs the suite as if it started on a date, or on the real one. */
 export type RunOn = (date?: Date, limit?: number) => Promise<Run>
@@ -41,7 +42,7 @@ export interface Examination {
   failures: Failure[]
   /** Tests that failed, but not every time on the same date. */
   unsure: { file: string; name: string; date: Date }[]
-  /** Why there is no answer for some date. */
+  /** Why there is no answer for some date, or for a part of the suite. */
   untested?: string
   servers: string[]
 }
@@ -103,6 +104,7 @@ export async function examine(
   if (today.runners.length > 0 && countTests(today) === 0) {
     return { ...result, untested: 'no test ran' }
   }
+  result.untested = today.incomplete
   progress.today(today)
 
   const servers = new Set<string>()
@@ -117,6 +119,7 @@ export async function examine(
 
   /** What failed on each date, twice. */
   const failing: Failing[] = []
+  let isReached = true
   for (const checkDate of dates) {
     const { date } = checkDate
     const first = await run(date)
@@ -138,16 +141,18 @@ export async function examine(
       const lost = today.runners.filter((runner) => !first.runners.includes(runner))
       const unproven =
         first.unproven ?? (lost.length > 0 ? `${lost.join(' and ')} did not run again` : undefined)
-      if (unproven !== undefined) {
-        result.untested = unproven
+      const isEmpty = checked.tests === 0 && countTests(today) > 0
+      if (unproven !== undefined || isEmpty) {
+        result.untested = unproven ?? `no test ran on ${formatDay(date)}`
         checked.result = 'not tested'
+        isReached = unproven === undefined
       }
     }
     failing.push(confirmed)
     result.dates.push(checked)
     progress.checked(checked)
     // The next dates would not reach the tests either.
-    if (checked.result === 'not tested') break
+    if (!isReached) break
   }
 
   const anyFailed = () => failing.some(({ size }) => size > 0)

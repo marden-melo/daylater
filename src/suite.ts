@@ -30,6 +30,8 @@ export interface Run {
   programs: string[]
   /** Why this run says nothing about the date it had. */
   unproven?: string
+  /** Why it says nothing about a part of the suite, when the rest did have the date. */
+  incomplete?: string
   /** Servers it used whose clock did not move with the tests. */
   servers: string[]
   /** The end of what the command printed. */
@@ -93,6 +95,7 @@ async function runOnce(
       runners: [...new Set(reports.map(({ runner }) => runner))].toSorted(),
       programs: reports.length > 0 ? [] : [...new Set(scripts.filter(runsTests))].toSorted(),
       unproven: findUnproven(command, reports, scripts, lost, moved ? sawRealDate : () => false),
+      incomplete: describeLost(lost),
       servers: findServers(network),
       output,
     }
@@ -127,6 +130,12 @@ function readRecords(folder: string) {
   return { reports, scripts, network, lost: readEscapes(folder) }
 }
 
+function describeLost(lost: Escape[]): string | undefined {
+  if (lost.length === 0) return undefined
+  const names = lost.map(({ name }) => name).join(', ')
+  return `a script of the project started Node.js without the new date: ${names}`
+}
+
 function findUnproven(
   command: Command,
   reports: Report[],
@@ -136,12 +145,9 @@ function findUnproven(
 ): string | undefined {
   if (reports.length === 0) {
     if (scripts.some((script) => OTHER_RUNNERS.test(packageOf(script) ?? ''))) return undefined
-    if (lost.length > 0) {
-      const names = lost.map(({ name }) => name).join(', ')
-      return `a script of the project started Node.js without the new date: ${names}`
-    }
-    if (scripts.length === 0) return 'no Node.js process started with the new date'
     const isReplaced = findScriptThatReplacesOptions(command, process.cwd()) !== undefined
+    if (lost.length > 0 && !isReplaced) return describeLost(lost)
+    if (scripts.length === 0) return 'no Node.js process started with the new date'
     if (!isReplaced && scripts.some(isTheTests(command))) return undefined
     const others = [...new Set(scripts.filter(runsTests))].map((file) => relative(here(), file))
     // It can be a build that comes before the tests, or tests with a name of their own.

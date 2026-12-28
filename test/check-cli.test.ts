@@ -207,7 +207,9 @@ describe('daylater check', { concurrency: true }, () => {
   test('does not say that the days it did not try pass', async (t) => {
     const cwd = mkdtempSync(join(tmpdir(), 'daylater test '))
     t.after(() => rmSync(cwd, { recursive: true }))
-    const code = "require('node:test')('monday', () => { if (new Date().getDay() === 1) throw 1 })"
+    // Only in 2100, or the test of today would fail every Monday.
+    const code =
+      "require('node:test')('monday', () => { const d = new Date(); if (d.getFullYear() === 2100 && d.getDay() === 1) throw 1 })"
     writeFileSync(join(cwd, 'a.test.cjs'), code)
     const dates = ['--on', '2100-03-01,2100-03-02']
     const { stdout } = await daylater(['check', ...dates, 'node', '--test'], { cwd })

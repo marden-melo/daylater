@@ -1,3 +1,7 @@
 allowBuilds:
   # Jest works without it.
   '@parcel/watcher': false
+# Fixed versions of packages that the tools for development still ask for in an old one.
+overrides:
+  glob: ^14.0.6
+  minimatch: ^11.0.8
